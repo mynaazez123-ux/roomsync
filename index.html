@@ -1,1 +1,327 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#159B79">
+<title>RoomSync - Smart Home</title>
+
+<style>
+:root {
+  --bg: #F3F6FA;
+  --card: #FFFFFF;
+  --text: #17283B;
+  --muted: #718096;
+  --primary: #159B79;
+  --border: #DCE3EA;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.container {
+  width: 100%;
+  max-width: 430px;
+  background: var(--card);
+  border-radius: 22px;
+  padding: 30px 24px;
+  box-shadow: 0 8px 30px #17283B12;
+}
+
+.logo {
+  text-align: center;
+  color: var(--primary);
+  font-size: 30px;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+
+.subtitle {
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+  margin-bottom: 28px;
+}
+
+.tabs {
+  display: flex;
+  padding: 5px;
+  background: var(--bg);
+  border-radius: 10px;
+  margin-bottom: 25px;
+}
+
+.tabs button {
+  flex: 1;
+  padding: 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  font-size: 15px;
+}
+
+.tabs button.active {
+  background: var(--primary);
+  color: white;
+}
+
+h2 {
+  font-size: 23px;
+  margin-bottom: 9px;
+}
+
+.description {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  margin-bottom: 22px;
+}
+
+label {
+  display: block;
+  font-size: 14px;
+  margin: 15px 0 7px;
+}
+
+input, select {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: white;
+  font-size: 15px;
+  outline: none;
+}
+
+input:focus, select:focus {
+  border-color: var(--primary);
+}
+
+.btn {
+  width: 100%;
+  padding: 14px;
+  margin-top: 15px;
+  background: var(--primary);
+  color: white;
+  border: 0;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.btn.secondary {
+  color: var(--primary);
+  background: white;
+  border: 1px solid var(--primary);
+}
+
+.btn:active {
+  opacity: .8;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 25px;
+}
+
+@media (max-width: 360px) {
+  .container {
+    padding: 24px 18px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="logo">⌂ RoomSync</div>
+  <p class="subtitle">Smart Home. Happy Home.</p>
+
+  <div id="tabs" class="tabs">
+    <button id="loginTab" class="active"
+      onclick="showScreen('login')">Log In</button>
+    <button id="signupTab"
+      onclick="showScreen('signup')">Sign Up</button>
+  </div>
+
+  <!-- LOGIN -->
+  <section id="login">
+    <h2>Welcome Back!</h2>
+    <p class="description">Log in to manage your household.</p>
+
+    <label>Email Address</label>
+    <input type="email" placeholder="Enter your email">
+
+    <label>Password</label>
+    <input type="password" placeholder="Enter your password">
+
+    <button class="btn" onclick="demoMessage()">
+      Log In
+    </button>
+  </section>
+
+  <!-- SIGN UP -->
+  <section id="signup" class="hidden">
+    <h2>Create Account</h2>
+    <p class="description">Join RoomSync and organize your home.</p>
+
+    <label>Full Name</label>
+    <input type="text" placeholder="Enter your name">
+
+    <label>Email Address</label>
+    <input type="email" placeholder="Enter your email">
+
+    <label>Password</label>
+    <input type="password" placeholder="Create a password">
+
+    <button class="btn" onclick="showScreen('choice')">
+      Create Account
+    </button>
+  </section>
+
+  <!-- HOUSEHOLD CHOICE -->
+  <section id="choice" class="hidden">
+    <h2>Welcome to RoomSync!</h2>
+    <p class="description">How would you like to get started?</p>
+
+    <button class="btn"
+      onclick="showScreen('createHousehold')">
+      Create a New Household
+    </button>
+
+    <button class="btn secondary"
+      onclick="showScreen('joinHousehold')">
+      Join an Existing Household
+    </button>
+  </section>
+
+  <!-- CREATE HOUSEHOLD -->
+  <section id="createHousehold" class="hidden">
+    <h2>Create Your Household</h2>
+    <p class="description">
+      Enter the basic details of your household.
+    </p>
+
+    <label>Household Name</label>
+    <input type="text" placeholder="Example: Happy Home">
+
+    <label>Country</label>
+    <select>
+      <option value="">Select Country</option>
+      <option>United States</option>
+      <option>United Kingdom</option>
+      <option>Canada</option>
+      <option>Australia</option>
+      <option>Netherlands</option>
+      <option>Other</option>
+    </select>
+
+    <label>City</label>
+    <input type="text" placeholder="Enter city">
+
+    <label>Number of Members</label>
+    <select>
+      <option>2</option>
+      <option>3</option>
+      <option>4</option>
+      <option>5</option>
+      <option>6</option>
+      <option>7+</option>
+    </select>
+
+    <button class="btn" onclick="demoMessage()">
+      Create Household
+    </button>
+
+    <button class="btn secondary"
+      onclick="showScreen('choice')">Back</button>
+  </section>
+
+  <!-- JOIN HOUSEHOLD -->
+  <section id="joinHousehold" class="hidden">
+    <h2>Join a Household</h2>
+    <p class="description">
+      Enter the invitation code shared with you.
+    </p>
+
+    <label>Invitation Code</label>
+    <input type="text" placeholder="Enter invitation code">
+
+    <button class="btn" onclick="demoMessage()">
+      Join Household
+    </button>
+
+    <button class="btn secondary"
+      onclick="showScreen('choice')">Back</button>
+  </section>
+
+  <p class="footer">
+    © 2026 RoomSync. All rights reserved.
+  </p>
+
+</div>
+
+<script>
+const screens = [
+  "login",
+  "signup",
+  "choice",
+  "createHousehold",
+  "joinHousehold"
+];
+
+function showScreen(screenName) {
+  screens.forEach(function(id) {
+    document.getElementById(id).classList.add("hidden");
+  });
+
+  document.getElementById(screenName).classList.remove("hidden");
+
+  const tabs = document.getElementById("tabs");
+  tabs.classList.toggle(
+    "hidden",
+    !["login", "signup"].includes(screenName)
+  );
+
+  document.getElementById("loginTab").classList.toggle(
+    "active", screenName === "login"
+  );
+
+  document.getElementById("signupTab").classList.toggle(
+    "active", screenName === "signup"
+  );
+}
+
+function demoMessage() {
+  alert("This feature will be connected to Firebase later.");
+}
+</script>
+
+</body>
+  </html>
+  
