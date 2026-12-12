@@ -1,0 +1,42 @@
+
+name: Deploy RoomSync to Firebase
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get source code
+        uses: actions/checkout@v4
+
+      - name: Create Firebase config
+        run: |
+          cat > firebase.json <<'EOF'
+          {
+            "hosting": {
+              "public": ".",
+              "ignore": [
+                "firebase.json",
+                ".firebaserc",
+                ".github/**",
+                "**/.*",
+                "**/node_modules/**",
+                "README.md"
+              ]
+            }
+          }
+          EOF
+
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: '${{ secrets.GITHUB_TOKEN }}'
+          firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}'
+          channelId: live
+          projectId: roomiesync-92cad
+          
