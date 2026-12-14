@@ -1,0 +1,17 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function member(hid) {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/households/$(hid)/members/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/households/$(hid)/members/$(request.auth.uid)).data.status == "active";
+    }
+    match /households/{hid}/{folder}/{fileName} {
+      allow read: if member(hid);
+      allow create: if member(hid)
+        && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('(image/.*|video/.*|application/pdf)');
+      allow update, delete: if false;
+    }
+  }
+}
