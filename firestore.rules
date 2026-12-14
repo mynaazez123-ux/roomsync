@@ -1,0 +1,91 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isHouseholdMember(householdId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid));
+    }
+
+    match /users/{uid} {
+      allow read: if isSelf(uid);
+
+      // A new account starts without a household.
+      allow create: if isSelf(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.householdId == null;
+
+      // A user can only update their own profile. Joining a household
+      // requires a matching membership document in the same batch.
+      allow update: if isSelf(uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['name', 'email', 'householdId', 'updatedAt'])
+        && (
+          request.resource.data.householdId == resource.data.householdId
+          || (
+            request.resource.data.householdId is string
+            && existsAfter(/databases/$(database)/documents/households/$(request.resource.data.householdId)/members/$(uid))
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /invites/{code} {
+      // Invite codes are unguessable and can only be fetched by exact document ID.
+      allow get: if signedIn();
+      allow list: if false;
+
+      // An invite is created only with its matching new household.
+      allow create: if signedIn()
+        && getAfter(/databases/$(database)/documents/households/$(request.resource.data.householdId)).data.createdBy == request.auth.uid
+        && getAfter(/databases/$(database)/documents/households/$(request.resource.data.householdId)).data.inviteCode == code;
+
+      allow update, delete: if false;
+    }
+
+    match /households/{householdId} {
+      allow create: if signedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode));
+
+      allow read: if isHouseholdMember(householdId);
+
+      // All household members have equal permission to edit basic household details.
+      allow update: if isHouseholdMember(householdId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['name', 'country', 'city', 'expectedMembers']);
+
+      allow delete: if false;
+
+      match /members/{uid} {
+        allow read: if isHouseholdMember(householdId);
+
+        // A member can add only their own account, using a valid invitation code.
+        // getAfter permits the profile and membership to be written together.
+        allow create: if isSelf(uid)
+          && request.resource.data.uid == uid
+          && request.resource.data.inviteCodeUsed is string
+          && getAfter(/databases/$(database)/documents/invites/$(request.resource.data.inviteCodeUsed)).data.householdId == householdId
+          && getAfter(/databases/$(database)/documents/users/$(uid)).data.householdId == householdId;
+
+        allow update: if isHouseholdMember(householdId)
+          && isSelf(uid)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'email']);
+
+        allow delete: if false;
+      }
+    }
+  }
+}
