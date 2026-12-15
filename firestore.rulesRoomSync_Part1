@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function memberPath(hid, uid) { return /databases/$(database)/documents/households/$(hid)/members/$(uid); }
+    function isMember(hid) {
+      return signedIn() && exists(memberPath(hid, request.auth.uid))
+        && get(memberPath(hid, request.auth.uid)).data.status == 'active';
+    }
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.uid == uid;
+      allow update: if signedIn() && request.auth.uid == uid && request.resource.data.uid == resource.data.uid;
+      allow delete: if false;
+    }
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+    match /households/{hid} {
+      allow get: if isMember(hid) || (signedIn() && resource.data.createdBy == request.auth.uid);
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isMember(hid);
+      allow delete: if false;
+      match /members/{uid} {
+        allow read: if isMember(hid);
+        allow create: if signedIn() && request.auth.uid == uid && request.resource.data.uid == uid
+          && request.resource.data.status == 'active'
+          && ((getAfter(/databases/$(database)/documents/households/$(hid)).data.createdBy == request.auth.uid)
+            || (request.resource.data.inviteCodeUsed is string
+              && exists(/databases/$(database)/documents/invites/$(request.resource.data.inviteCodeUsed))
+              && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteCodeUsed)).data.householdId == hid
+              && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteCodeUsed)).data.active == true));
+        allow update: if isMember(hid) && request.auth.uid == uid
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.status == resource.data.status;
+        allow delete: if false;
+      }
+      match /{subcollection}/{documentId} {
+        allow read: if isMember(hid);
+        allow create: if isMember(hid) && request.resource.data.createdBy == request.auth.uid;
+        allow update: if isMember(hid) && resource.data.createdBy == request.auth.uid;
+        allow delete: if false;
+      }
+    }
+  }
+}
