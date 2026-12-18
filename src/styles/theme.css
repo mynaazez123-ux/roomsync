@@ -1,0 +1,7 @@
+:root { --bg:#f7f8fa; --fg:#1b1f24; --card:#fff; --accent:#2f6fed; --muted:#667085; --danger:#c0362c; }
+:root[data-theme="dark"] { --bg:#0f1319; --fg:#e8ecf1; --card:#1a2029; --accent:#6c9bff; --muted:#9aa5b4; --danger:#ff7b72; }
+* { box-sizing:border-box } body { margin:0; font:16px/1.5 system-ui,sans-serif; background:var(--bg); color:var(--fg) }
+.card { background:var(--card); border-radius:12px; padding:16px; margin:12px }
+button { min-height:44px; padding:0 16px; border-radius:10px; border:0; background:var(--accent); color:#fff; font:inherit }
+nav.tabs { position:fixed; bottom:0; left:0; right:0; display:flex; background:var(--card) } nav.tabs a { flex:1; text-align:center; padding:12px 0; color:var(--fg) }
+main { padding-bottom:64px; max-width:720px; margin:auto }

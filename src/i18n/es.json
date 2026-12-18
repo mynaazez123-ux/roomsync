@@ -1,0 +1,7 @@
+{
+ "app.name": "RoomSync",
+ "nav.dashboard": "Panel", "nav.expenses": "Gastos", "nav.settle": "Saldar cuentas", "nav.tasks": "Tareas", "nav.chat": "Chat", "nav.votes": "Votaciones", "nav.audit": "Historial",
+ "theme.dark": "Modo oscuro", "lang.switch": "English",
+ "money.invalid": "Introduce un importe con un máximo de 2 decimales.",
+ "former.member": "Exmiembro"
+}
