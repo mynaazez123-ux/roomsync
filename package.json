@@ -2,5 +2,13 @@
   "name": "roomsync",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test tests/*.test.mjs" }
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:emulator": "node --test tests/rules/rules.test.mjs"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "latest",
+    "firebase": "latest",
+    "firebase-tools": "latest"
+  }
 }

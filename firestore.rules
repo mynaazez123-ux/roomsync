@@ -1,91 +1,251 @@
 rules_version = '2';
+// RoomSync rules, DEVELOPMENT DRAFT on branch `next`. NOT published. Not yet run in the emulator.
+// Every guarantee here is UNVERIFIED until tests/rules/*.test.mjs pass in the Firebase emulator.
+// Limits: no rate limiting; project owners / service accounts bypass rules.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() {
-      return request.auth != null;
+    // ---------- helpers ----------
+    function signedIn() { return request.auth != null; }
+    function hhPath(hid) { return /databases/$(database)/documents/households/$(hid); }
+    function memPath(hid, uid) { return /databases/$(database)/documents/households/$(hid)/members/$(uid); }
+    function headPath(hid) { return /databases/$(database)/documents/households/$(hid)/meta/auditHead; }
+    function auditPath(hid, seq) { return /databases/$(database)/documents/households/$(hid)/audit/$(string(seq)); }
+    function invPath(code) { return /databases/$(database)/documents/invites/$(code); }
+    function isActive(hid) { return signedIn() && request.auth.uid in get(hhPath(hid)).data.activeUids; }
+    function validId(s) { return s is string && s.matches('^[A-Za-z0-9_-]{16,40}$'); }
+    function currencyOk(c) { return c in ['USD', 'EUR', 'GBP', 'EGP', 'SAR', 'AED']; }  // 2-minor-unit currencies only (v1)
+
+    // The audit entry created in the SAME batch must match this operation.
+    function linked(hid, seq, type, ref) {
+      return seq is int && seq >= 1 && existsAfter(auditPath(hid, seq))
+        && getAfter(auditPath(hid, seq)).data.type == type
+        && getAfter(auditPath(hid, seq)).data.ref == ref
+        && getAfter(auditPath(hid, seq)).data.actor == request.auth.uid;
     }
 
-    function isSelf(uid) {
-      return signedIn() && request.auth.uid == uid;
-    }
-
-    function isHouseholdMember(householdId) {
-      return signedIn()
-        && exists(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid));
-    }
-
+    // ---------- users ----------
     match /users/{uid} {
-      allow read: if isSelf(uid);
-
-      // A new account starts without a household.
-      allow create: if isSelf(uid)
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
         && request.resource.data.uid == uid
-        && request.resource.data.householdId == null;
-
-      // A user can only update their own profile. Joining a household
-      // requires a matching membership document in the same batch.
-      allow update: if isSelf(uid)
-        && request.resource.data.uid == resource.data.uid
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['name', 'email', 'householdId', 'updatedAt'])
-        && (
-          request.resource.data.householdId == resource.data.householdId
-          || (
-            request.resource.data.householdId is string
-            && existsAfter(/databases/$(database)/documents/households/$(request.resource.data.householdId)/members/$(uid))
-          )
-        );
-
+        && (request.method == 'create' || resource.data.uid == uid);
       allow delete: if false;
     }
 
+    // ---------- invites (id = random code, get only, never list) ----------
     match /invites/{code} {
-      // Invite codes are unguessable and can only be fetched by exact document ID.
       allow get: if signedIn();
       allow list: if false;
-
-      // An invite is created only with its matching new household.
-      allow create: if signedIn()
-        && getAfter(/databases/$(database)/documents/households/$(request.resource.data.householdId)).data.createdBy == request.auth.uid
-        && getAfter(/databases/$(database)/documents/households/$(request.resource.data.householdId)).data.inviteCode == code;
-
-      allow update, delete: if false;
+      // Create: any active member. Valid 7 days from server-set createdAt (checked at join time).
+      allow create: if signedIn() && validId(code)
+        && request.resource.data.keys().hasOnly(['householdId', 'createdBy', 'createdAt', 'maxUses', 'uses', 'revoked', 'auditSeq'])
+        && isActive(request.resource.data.householdId)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.uses == 0 && request.resource.data.revoked == false
+        && request.resource.data.maxUses is int && request.resource.data.maxUses >= 1
+        && request.resource.data.maxUses <= get(hhPath(request.resource.data.householdId)).data.memberCap
+             - get(hhPath(request.resource.data.householdId)).data.activeUids.size()
+        && linked(request.resource.data.householdId, request.resource.data.auditSeq, 'invite_created', code);
+      // Revoke: any active member, one way only.
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revoked', 'auditSeq'])
+        && resource.data.revoked == false && request.resource.data.revoked == true
+        && isActive(resource.data.householdId)
+        && linked(resource.data.householdId, request.resource.data.auditSeq, 'invite_revoked', code)
+        || // Use: exactly +1, only together with the joiner's member doc carrying this code.
+        signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uses'])
+        && request.resource.data.uses == resource.data.uses + 1
+        && request.resource.data.uses <= resource.data.maxUses
+        && getAfter(memPath(resource.data.householdId, request.auth.uid)).data.inviteCode == code;
+      allow delete: if false;
     }
 
-    match /households/{householdId} {
-      allow create: if signedIn()
+    // ---------- households ----------
+    match /households/{hid} {
+      allow get: if signedIn() && request.auth.uid in resource.data.activeUids;
+      allow list: if false;
+
+      allow create: if signedIn() && validId(hid)
+        && request.resource.data.keys().hasOnly(['name', 'currency', 'createdBy', 'createdAt', 'activeUids', 'memberCap', 'city', 'country'])
+        && request.resource.data.keys().hasAll(['name', 'currency', 'createdBy', 'createdAt', 'activeUids', 'memberCap'])
+        && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 60
+        && currencyOk(request.resource.data.currency)
         && request.resource.data.createdBy == request.auth.uid
-        && existsAfter(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid))
-        && existsAfter(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode));
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.activeUids == [request.auth.uid]
+        && request.resource.data.memberCap == 8
+        && existsAfter(memPath(hid, request.auth.uid))
+        && existsAfter(auditPath(hid, 1));
 
-      allow read: if isHouseholdMember(householdId);
-
-      // All household members have equal permission to edit basic household details.
-      allow update: if isHouseholdMember(householdId)
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['name', 'country', 'city', 'expectedMembers']);
-
+      // Join (+1 member, cap) or leave (-1, self only). Nothing else on the household doc is ever editable.
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeUids'])
+        && (
+          ( // join
+            !(request.auth.uid in resource.data.activeUids)
+            && request.resource.data.activeUids.size() == resource.data.activeUids.size() + 1
+            && request.resource.data.activeUids.size() <= resource.data.memberCap
+            && request.resource.data.activeUids.hasAll(resource.data.activeUids)
+            && request.auth.uid in request.resource.data.activeUids
+            && existsAfter(memPath(hid, request.auth.uid))
+          ) || ( // leave
+            request.auth.uid in resource.data.activeUids
+            && request.resource.data.activeUids.size() == resource.data.activeUids.size() - 1
+            && resource.data.activeUids.hasAll(request.resource.data.activeUids)
+            && !(request.auth.uid in request.resource.data.activeUids)
+            && getAfter(memPath(hid, request.auth.uid)).data.status == 'left'
+          ));
       allow delete: if false;
 
+      // ----- members (no owner/admin roles: all members are equal) -----
       match /members/{uid} {
-        allow read: if isHouseholdMember(householdId);
-
-        // A member can add only their own account, using a valid invitation code.
-        // getAfter permits the profile and membership to be written together.
-        allow create: if isSelf(uid)
-          && request.resource.data.uid == uid
-          && request.resource.data.inviteCodeUsed is string
-          && getAfter(/databases/$(database)/documents/invites/$(request.resource.data.inviteCodeUsed)).data.householdId == householdId
-          && getAfter(/databases/$(database)/documents/users/$(uid)).data.householdId == householdId;
-
-        allow update: if isHouseholdMember(householdId)
-          && isSelf(uid)
-          && request.resource.data.uid == resource.data.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'email']);
-
+        allow read: if signedIn() && (request.auth.uid == uid || isActive(hid));
+        allow create: if signedIn() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['uid', 'displayName', 'status', 'joinedAt', 'inviteCode', 'auditSeq'])
+          && request.resource.data.keys().hasAll(['uid', 'displayName', 'status', 'joinedAt'])
+          && request.resource.data.uid == uid && request.resource.data.status == 'active'
+          && request.resource.data.joinedAt == request.time
+          && request.resource.data.displayName is string
+          && request.resource.data.displayName.size() >= 1 && request.resource.data.displayName.size() <= 40
+          && (
+            ( // founding member, same batch as household creation
+              !exists(hhPath(hid))
+              && !('inviteCode' in request.resource.data)
+              && getAfter(hhPath(hid)).data.createdBy == uid
+              && getAfter(hhPath(hid)).data.activeUids == [uid]
+            ) || ( // joining by invite: valid, unrevoked, unexpired, not exhausted, counter bumped in same batch
+              exists(hhPath(hid))
+              && !(uid in get(hhPath(hid)).data.activeUids)
+              && get(invPath(request.resource.data.inviteCode)).data.householdId == hid
+              && get(invPath(request.resource.data.inviteCode)).data.revoked == false
+              && request.time < get(invPath(request.resource.data.inviteCode)).data.createdAt + duration.value(7, 'd')
+              && get(invPath(request.resource.data.inviteCode)).data.uses < get(invPath(request.resource.data.inviteCode)).data.maxUses
+              && getAfter(invPath(request.resource.data.inviteCode)).data.uses == get(invPath(request.resource.data.inviteCode)).data.uses + 1
+              && uid in getAfter(hhPath(hid)).data.activeUids
+              && linked(hid, request.resource.data.auditSeq, 'member_joined', uid)
+            ));
+        // Leave (status active -> left) or rename / anonymize own display name.
+        allow update: if signedIn() && request.auth.uid == uid && (
+          ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+            && request.resource.data.displayName is string
+            && request.resource.data.displayName.size() >= 1 && request.resource.data.displayName.size() <= 40 )
+          || ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'leftAt', 'auditSeq'])
+            && resource.data.status == 'active' && request.resource.data.status == 'left'
+            && request.resource.data.leftAt == request.time
+            && linked(hid, request.resource.data.auditSeq, 'member_left', uid) ));
         allow delete: if false;
       }
+
+      // ----- audit chain: create-only entries + head pointer moved in the same batch -----
+      match /audit/{seq} {
+        allow read: if isActive(hid);
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['seq', 'prevHash', 'hash', 'actor', 'type', 'ref', 'at'])
+          && request.resource.data.seq is int && seq == string(request.resource.data.seq)
+          && request.resource.data.actor == request.auth.uid
+          && request.resource.data.at == request.time
+          && request.resource.data.type in ['household_created', 'member_joined', 'member_left', 'invite_created', 'invite_revoked', 'expense_created']
+          && request.resource.data.ref is string
+          && request.resource.data.hash == hashing.sha256(request.resource.data.prevHash + '|' + string(request.resource.data.seq) + '|'
+               + request.resource.data.actor + '|' + request.resource.data.type + '|' + request.resource.data.ref).toHexString()
+          && getAfter(headPath(hid)).data.seq == request.resource.data.seq
+          && getAfter(headPath(hid)).data.hash == request.resource.data.hash
+          && (request.resource.data.seq == 1
+                ? (request.resource.data.prevHash == '0000000000000000000000000000000000000000000000000000000000000000'
+                   && request.resource.data.type == 'household_created')
+                : (get(headPath(hid)).data.seq == request.resource.data.seq - 1
+                   && get(headPath(hid)).data.hash == request.resource.data.prevHash));
+        allow update, delete: if false;
+      }
+      match /meta/auditHead {
+        allow read: if isActive(hid);
+        allow create: if signedIn() && request.resource.data.keys().hasOnly(['seq', 'hash'])
+          && request.resource.data.seq == 1 && existsAfter(auditPath(hid, 1));
+        allow update: if signedIn() && request.resource.data.keys().hasOnly(['seq', 'hash'])
+          && request.resource.data.seq == resource.data.seq + 1
+          && existsAfter(auditPath(hid, request.resource.data.seq))
+          && (request.auth.uid in get(hhPath(hid)).data.activeUids || request.auth.uid in getAfter(hhPath(hid)).data.activeUids
+              || getAfter(memPath(hid, request.auth.uid)).data.status == 'left');
+        allow delete: if false;
+      }
+
+      // ----- expenses: create-only, shares sum exactly, proof + audit in the same batch -----
+      match /expenses/{eid} {
+        function p(parts, i) { return parts.size() > i ? parts[i] : 0; }
+        function okPart(parts, i) { return parts.size() <= i || (parts[i] is int && parts[i] >= 0); }
+        function nearEqual(parts, i, a, n) { return parts.size() <= i || (parts[i] * n > a - n && parts[i] * n < a + n); }
+        function sum8(parts) { return p(parts, 0) + p(parts, 1) + p(parts, 2) + p(parts, 3) + p(parts, 4) + p(parts, 5) + p(parts, 6) + p(parts, 7); }
+        allow read: if isActive(hid);
+        allow create: if isActive(hid) && validId(eid)
+          && request.resource.data.keys().hasOnly(['payerUid', 'amount', 'uids', 'parts', 'splitType', 'currency', 'description', 'createdBy', 'createdAt', 'auditSeq', 'proofId'])
+          && request.resource.data.keys().hasAll(['payerUid', 'amount', 'uids', 'parts', 'splitType', 'currency', 'description', 'createdBy', 'createdAt', 'auditSeq', 'proofId'])
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.amount is int && request.resource.data.amount > 0 && request.resource.data.amount < 1000000000000
+          && request.resource.data.currency == get(hhPath(hid)).data.currency
+          && request.resource.data.description is string && request.resource.data.description.size() >= 1 && request.resource.data.description.size() <= 120
+          && request.resource.data.payerUid in get(hhPath(hid)).data.activeUids
+          && request.resource.data.uids is list && request.resource.data.parts is list
+          && request.resource.data.uids.size() >= 1 && request.resource.data.uids.size() <= 8
+          && request.resource.data.uids.size() == request.resource.data.parts.size()
+          && request.resource.data.uids.toSet().size() == request.resource.data.uids.size()
+          && get(hhPath(hid)).data.activeUids.hasAll(request.resource.data.uids)
+          && okPart(request.resource.data.parts, 0) && okPart(request.resource.data.parts, 1) && okPart(request.resource.data.parts, 2) && okPart(request.resource.data.parts, 3)
+          && okPart(request.resource.data.parts, 4) && okPart(request.resource.data.parts, 5) && okPart(request.resource.data.parts, 6) && okPart(request.resource.data.parts, 7)
+          && sum8(request.resource.data.parts) == request.resource.data.amount
+          && request.resource.data.splitType in ['equal', 'custom']
+          && (request.resource.data.splitType == 'custom' || (
+                nearEqual(request.resource.data.parts, 0, request.resource.data.amount, request.resource.data.uids.size())
+                && nearEqual(request.resource.data.parts, 1, request.resource.data.amount, request.resource.data.uids.size())
+                && nearEqual(request.resource.data.parts, 2, request.resource.data.amount, request.resource.data.uids.size())
+                && nearEqual(request.resource.data.parts, 3, request.resource.data.amount, request.resource.data.uids.size())
+                && nearEqual(request.resource.data.parts, 4, request.resource.data.amount, request.resource.data.uids.size())
+                && nearEqual(request.resource.data.parts, 5, request.resource.data.amount, request.resource.data.uids.size())
+                && nearEqual(request.resource.data.parts, 6, request.resource.data.amount, request.resource.data.uids.size())
+                && nearEqual(request.resource.data.parts, 7, request.resource.data.amount, request.resource.data.uids.size())))
+          && request.resource.data.proofId == 'p_' + eid
+          && existsAfter(/databases/$(database)/documents/households/$(hid)/proofs/$('p_' + eid))
+          && linked(hid, request.resource.data.auditSeq, 'expense_created', eid);
+        allow update, delete: if false;
+      }
+
+      // ----- proof of purchase: metadata doc + one doc per image (<= 900 KB each, max 2) -----
+      match /proofs/{pid} {
+        allow read: if isActive(hid);
+        allow create: if isActive(hid)
+          && request.resource.data.keys().hasOnly(['expenseId', 'kind', 'store', 'purchaseDate', 'amount', 'imageCount', 'createdBy'])
+          && request.resource.data.keys().hasAll(['expenseId', 'kind', 'store', 'purchaseDate', 'amount', 'imageCount', 'createdBy'])
+          && pid == 'p_' + request.resource.data.expenseId
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.kind in ['stamped_receipt', 'official_receipt', 'electronic_payment']
+          && request.resource.data.store is string && request.resource.data.store.size() >= 1 && request.resource.data.store.size() <= 80
+          && request.resource.data.purchaseDate is string && request.resource.data.purchaseDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+          && request.resource.data.imageCount in [1, 2]
+          && existsAfter(/databases/$(database)/documents/households/$(hid)/proofs/$(pid)/images/0)
+          && (request.resource.data.imageCount == 1 || existsAfter(/databases/$(database)/documents/households/$(hid)/proofs/$(pid)/images/1))
+          && getAfter(/databases/$(database)/documents/households/$(hid)/expenses/$(request.resource.data.expenseId)).data.amount == request.resource.data.amount;
+        allow update, delete: if false;
+
+        match /images/{i} {
+          allow read: if isActive(hid);
+          // Only while the proof is being created in this same batch; never added or replaced later.
+          allow create: if signedIn() && i in ['0', '1']
+            && request.resource.data.keys().hasOnly(['data', 'mime'])
+            && request.resource.data.data is bytes && request.resource.data.data.size() > 0
+            && request.resource.data.data.size() <= 921600
+            && request.resource.data.mime in ['image/jpeg', 'image/webp']
+            && !exists(/databases/$(database)/documents/households/$(hid)/proofs/$(pid))
+            && existsAfter(/databases/$(database)/documents/households/$(hid)/proofs/$(pid))
+            && int(i) < getAfter(/databases/$(database)/documents/households/$(hid)/proofs/$(pid)).data.imageCount;
+          allow update, delete: if false;
+        }
+      }
     }
+
+    // Everything else (votes, settlements, tasks, chat, ...) is denied until its milestone.
+    match /{document=**} { allow read, write: if false; }
   }
 }
