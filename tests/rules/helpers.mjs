@@ -19,7 +19,7 @@ export function addAudit(b, db, hid, seq, prev, actor, type, ref) {
 }
 export function foundBatch(db, uid, hid = HID, over = {}) {
   const b = writeBatch(db);
-  b.set(doc(db, `households/${hid}`), { name: 'Flat 4', currency: 'EGP', createdBy: uid, createdAt: serverTimestamp(), activeUids: [uid], memberCap: 8, ...over });
+  b.set(doc(db, `households/${hid}`), { name: 'Flat 4', currency: 'USD', createdBy: uid, createdAt: serverTimestamp(), activeUids: [uid], memberCap: 8, ...over });
   b.set(doc(db, `households/${hid}/members/${uid}`), { uid, displayName: 'Mena', status: 'active', joinedAt: serverTimestamp() });
   const hash = addAudit(b, db, hid, 1, ZERO_HASH, uid, 'household_created', hid);
   return { b, hash };
@@ -28,7 +28,7 @@ export function foundBatch(db, uid, hid = HID, over = {}) {
 export async function seed(env, { uids = ['alice'], seq = 1, hash = 'h1', invite = null } = {}) {
   await env.withSecurityRulesDisabled(async ctx => {
     const db = ctx.firestore(), { setDoc } = await import('firebase/firestore');
-    await setDoc(doc(db, `households/${HID}`), { name: 'Flat 4', currency: 'EGP', createdBy: uids[0], createdAt: Timestamp.now(), activeUids: uids, memberCap: 8 });
+    await setDoc(doc(db, `households/${HID}`), { name: 'Flat 4', currency: 'USD', createdBy: uids[0], createdAt: Timestamp.now(), activeUids: uids, memberCap: 8 });
     for (const u of uids) await setDoc(doc(db, `households/${HID}/members/${u}`), { uid: u, displayName: u, status: 'active', joinedAt: Timestamp.now() });
     await setDoc(doc(db, `households/${HID}/meta/auditHead`), { seq, hash });
     if (invite) await setDoc(doc(db, `invites/${CODE}`), { householdId: HID, createdBy: uids[0], createdAt: Timestamp.now(), maxUses: 3, uses: 0, revoked: false, auditSeq: 0, ...invite });

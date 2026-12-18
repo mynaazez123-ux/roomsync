@@ -14,7 +14,7 @@ service cloud.firestore {
     function invPath(code) { return /databases/$(database)/documents/invites/$(code); }
     function isActive(hid) { return signedIn() && request.auth.uid in get(hhPath(hid)).data.activeUids; }
     function validId(s) { return s is string && s.matches('^[A-Za-z0-9_-]{16,40}$'); }
-    function currencyOk(c) { return c in ['USD', 'EUR', 'GBP', 'EGP', 'SAR', 'AED']; }  // 2-minor-unit currencies only (v1)
+    function currencyOk(c) { return c in ['USD', 'EUR', 'GBP', 'CAD', 'AUD']; }  // 2-minor-unit currencies only (v1)
 
     // The audit entry created in the SAME batch must match this operation.
     function linked(hid, seq, type, ref) {

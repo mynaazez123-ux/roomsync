@@ -21,13 +21,17 @@ test('HH-03 create with someone else as member/creator denied', async () => {
 });
 test('HH-04 create without audit entry denied', async () => {
   const db = as(env, 'alice'), b = writeBatch(db);
-  b.set(doc(db, `households/${HID}`), { name: 'x', currency: 'EGP', createdBy: 'alice', createdAt: serverTimestamp(), activeUids: ['alice'], memberCap: 8 });
+  b.set(doc(db, `households/${HID}`), { name: 'x', currency: 'USD', createdBy: 'alice', createdAt: serverTimestamp(), activeUids: ['alice'], memberCap: 8 });
   b.set(doc(db, `households/${HID}/members/alice`), { uid: 'alice', displayName: 'A', status: 'active', joinedAt: serverTimestamp() });
   await assertFails(b.commit());
 });
 test('HH-05 create with memberCap above 8 or bad currency denied', async () => {
   await assertFails(foundBatch(as(env, 'alice'), 'alice', HID, { memberCap: 9 }).b.commit());
   await assertFails(foundBatch(as(env, 'alice'), 'alice', HID, { currency: 'JPY' }).b.commit());
+});
+test('HH-09 removed currencies (EGP, SAR, AED) denied; CAD and AUD allowed', async () => {
+  for (const c of ['EGP', 'SAR', 'AED']) await assertFails(foundBatch(as(env, 'alice'), 'alice', HID, { currency: c }).b.commit());
+  await assertSucceeds(foundBatch(as(env, 'alice'), 'alice', HID, { currency: 'CAD' }).b.commit());
 });
 test('HH-06 non-member cannot read household; member can', async () => {
   await seed(env);
@@ -171,7 +175,7 @@ test('AUD-07 non-member cannot read audit', async () => {
 // ---------- expenses ----------
 async function expenseBatch(db, uid, { amount = 1001, uids = ['alice', 'bob', 'carol'], parts = [334, 334, 333], splitType = 'equal', proof = true, audit = true, images = [bytes(1000)], over = {}, imageCount, seq = 2 } = {}) {
   const b = writeBatch(db);
-  b.set(doc(db, `households/${HID}/expenses/${EID}`), { payerUid: uid, amount, uids, parts, splitType, currency: 'EGP', description: 'Groceries', createdBy: uid, createdAt: serverTimestamp(), auditSeq: seq, proofId: 'p_' + EID, ...over });
+  b.set(doc(db, `households/${HID}/expenses/${EID}`), { payerUid: uid, amount, uids, parts, splitType, currency: 'USD', description: 'Groceries', createdBy: uid, createdAt: serverTimestamp(), auditSeq: seq, proofId: 'p_' + EID, ...over });
   if (proof) {
     b.set(doc(db, `households/${HID}/proofs/p_${EID}`), { expenseId: EID, kind: 'official_receipt', store: 'Spinneys', purchaseDate: '2026-12-18', amount, imageCount: imageCount ?? images.length, createdBy: uid });
     images.forEach((img, i) => b.set(doc(db, `households/${HID}/proofs/p_${EID}/images/${i}`), { data: img, mime: 'image/jpeg' }));
@@ -213,7 +217,7 @@ test('EXP-08 expenses cannot be updated or deleted; replay of same id denied', a
 });
 test('EXP-09 wrong currency, duplicate uids, backdated createdAt denied', async () => {
   await seed(env, { uids: three });
-  await assertFails((await expenseBatch(as(env, 'alice'), 'alice', { over: { currency: 'USD' } })).commit());
+  await assertFails((await expenseBatch(as(env, 'alice'), 'alice', { over: { currency: 'EUR' } })).commit());
   await assertFails((await expenseBatch(as(env, 'alice'), 'alice', { uids: ['alice', 'alice', 'bob'] })).commit());
   await assertFails((await expenseBatch(as(env, 'alice'), 'alice', { over: { createdAt: Timestamp.fromMillis(1000) } })).commit());
 });
