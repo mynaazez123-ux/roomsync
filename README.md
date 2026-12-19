@@ -1,6 +1,6 @@
 # RoomSync
 
-Shared-household management app (expenses, ledger, voting, objections, settlements, tasks, chat, audit history). English and Spanish, mobile-first, dark mode.
+Shared-household management app, delivered as ONE file (`index.html`): expenses with proof, ledger, voting, objections, reversals, settlements, tasks, chat, house rules, audit history. English and Spanish, mobile-first, dark mode.
 
 ## Branches and hosting
 - `main` is the live site (GitHub Pages: https://mynaazez123-ux.github.io/roomsync/). Do not commit or push to `main` from development work.
@@ -28,7 +28,8 @@ Rules tests (need Node 20+ and Java 21 and the Firebase emulator; use the demo p
     npm ci
     npx firebase emulators:exec --only firestore --project demo-roomsync "npm run test:emulator"
 
-Status: unit tests pass; the emulator rules tests are **written but have not been run successfully yet**, so the security rules are unverified.
+Browser tests (headless Chrome, in-memory stand-in for Firebase): `python3 tests/e2e/e2e.py`.
+Status: Node unit tests and browser tests pass; the 116 emulator rules tests are **written but have never been run**, so the security rules are unverified, and the real Firebase adapter in `index.html` has never run against Firebase.
 `package-lock.json` must be generated once on a computer with `npm install --package-lock-only` and committed, so `npm ci` works.
 
 ## Limits (honest)

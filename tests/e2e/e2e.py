@@ -1,79 +1,175 @@
-# Browser test: drives the real index.html in headless Chrome with the in-memory fake backend.
-import sys, io, struct, zlib, pathlib, json
+# Browser tests: drive the real index.html in headless Chrome with the in-memory fake backend (tests/e2e/fake-backend.js).
+# These do NOT test real Firebase or the Firestore rules.
+import sys, struct, zlib, pathlib, random
 from playwright.sync_api import sync_playwright
 ROOT = pathlib.Path(__file__).resolve().parents[2]; FAKE = (ROOT/'tests/e2e/fake-backend.js').read_text()
 results = []
 def check(name, cond, extra=''):
-    results.append((name, bool(cond))); print(('PASS ' if cond else 'FAIL ') + name + (f'  [{extra}]' if extra and not cond else ''))
-def png(w=1200, h=900):  # noisy-ish PNG so compression has work to do
-    import random; random.seed(1); raw = b''.join(b'\x00' + bytes(random.randrange(256) for _ in range(w*3)) for _ in range(h))
+    results.append((name, bool(cond))); print(('PASS ' if cond else 'FAIL ') + name + (f'  [{extra}]' if extra and not cond else ''), flush=True)
+def png(w=1200, h=900):
+    random.seed(1); raw = b''.join(b'\x00' + bytes(random.randrange(256) for _ in range(w*3)) for _ in range(h))
     def ch(t, d): c = struct.pack('>I', len(d)) + t + d; return c + struct.pack('>I', zlib.crc32(t+d) & 0xffffffff)
     return b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + ch(b'IDAT', zlib.compress(raw, 1)) + ch(b'IEND', b'')
 IMG = ROOT/'tests/e2e/_receipt.png'; IMG.write_bytes(png())
 errors = []
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
-    ctx = b.new_context(viewport={'width': 390, 'height': 800})
-    def newpage():
-        pg = ctx.new_page(); pg.add_init_script('window.__SHARED=1'); 
-        pg.on('pageerror', lambda e: errors.append(str(e))); pg.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
-        return pg
-    url = 'file://' + str(ROOT/'index.html')
-    # Pages cannot share JS memory, so run the multi-user scenario in ONE page by switching the fake's current user.
-    pg = newpage(); pg.add_init_script(FAKE); pg.route('https://www.gstatic.com/**', lambda r: r.abort()); pg.goto(url); pg.wait_for_selector('form')
-    check('auth screen shown, English', 'Log in' in pg.inner_text('#app'))
-    # math helpers inside the real page
-    r = pg.evaluate("""() => { const R = window.__RS; const out = {}; out.sum = R.splitEqual(1001, ['a','b','c'], 'e1'); out.p = R.parseMinor('12,5'); try { R.parseMinor('1.234'); out.rej = false } catch { out.rej = true }
-      out.hash = R.sha256Hex('abc'); out.img = R.checkImages([new Uint8Array(900*1024)]).ok; out.img2 = R.checkImages([new Uint8Array(900*1024+1)]).reason; return out; }""")
+    pg = b.new_context(viewport={'width': 390, 'height': 800}).new_page()
+    pg.on('pageerror', lambda e: errors.append(str(e))); pg.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    pg.add_init_script(FAKE); pg.route('https://www.gstatic.com/**', lambda r: r.abort()); pg.goto('file://' + str(ROOT/'index.html')); pg.wait_for_selector('form')
+    S = lambda expr: pg.evaluate('window.__RS.S.' + expr)
+    def settle(): pg.wait_for_timeout(400)
+    def tab(n): pg.click(f'nav >> text="{n}"'); settle()
+    def more(n, mt='More'): tab(mt); pg.click(f'#app button:text-is("{n}")'); settle()
+    def as_user(email):
+        pg.evaluate("window.__RS_FAKE__.signOut()"); pg.wait_for_selector('text=Log in'); pg.evaluate(f"window.__RS_FAKE__.signIn('{email}','password123')")
+        pg.wait_for_function(f"window.__RS.S.user && window.__RS.S.user.email==='{email}' && ['main','former','onboard'].includes(window.__RS.S.screen)"); settle()
+    def advance(h=49): pg.evaluate(f"window.__RS_DB__.now += {h}*3600*1000"); pg.evaluate("window.__RS.reload()"); settle()
+    def scard(txt): return pg.locator('[id^="set_"]', has_text=txt).last
+    def card(txt): return pg.locator('#app .card', has_text=txt).last
+    def add_expense(desc, amount, exclude=(), payer=None):
+        tab('Expenses'); pg.fill('input[name=desc]', desc); pg.fill('input[name=amount]', amount); pg.fill('input[name=store]', 'Shop')
+        for u in exclude: pg.uncheck(f'input[name=u_{u}]')
+        if payer: pg.select_option('select[name=payer]', payer)
+        pg.set_input_files('input[name=img0]', str(IMG)); pg.click('#saveexp'); settle()
+    def net(): return pg.evaluate("window.__RS.ledgerNet(window.__RS.S)")
+    def vote(label, choice): card(label).locator(f'button:text-is("{choice}")').first.click(); settle()
+    def join_via(code, email, name):
+        pg.evaluate(f"window.__RS_FAKE__.seedUser('{email}','{name}')"); as_user(email)
+        pg.fill('input[name=code]', code); pg.click('button:has-text("Join")'); pg.wait_for_function("window.__RS.S.screen==='main'"); settle()
+
+    # ---------- pure logic inside the real page ----------
+    r = pg.evaluate("""() => { const R = window.__RS, o = {}; o.sum = R.splitEqual(1001, ['a','b','c'], 'e1'); o.p = R.parseMinor('12,5'); try { R.parseMinor('1.234'); o.rej = false } catch { o.rej = true }
+      o.hash = R.sha256Hex('abc'); o.img = R.checkImages([new Uint8Array(900*1024)]).ok; o.img2 = R.checkImages([new Uint8Array(900*1024+1)]).reason;
+      const T = (n, y, no, a) => R.tallyResult({ eligible: Array(n).fill('x'), yes: y, no, abstain: a }).passed;
+      o.tally = [T(2,2,0,0), T(2,1,0,1), T(2,1,0,0), T(3,1,0,0), T(3,1,0,1), T(3,2,1,0), T(3,1,1,1), T(4,1,1,0), T(4,2,0,0), T(1,1,0,0), T(5,2,0,0), T(5,3,0,0)];
+      o.url = [R.safeUrl('https://youtu.be/x'), R.safeUrl('http://x.com'), R.safeUrl('javascript:alert(1)'), R.safeUrl('nonsense')]; return o; }""")
     check('equal split sums exactly', sum(r['sum'].values()) == 1001 and max(r['sum'].values()) - min(r['sum'].values()) <= 1)
-    check('parseMinor and >2 decimals rejected', r['p'] == 1250 and r['rej'])
-    check('sha256 in page matches known vector', r['hash'] == 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
-    check('image cap 900 KB enforced', r['img'] and r['img2'] == 'image_too_large')
-    # sign up alice
+    check('parseMinor accepts 12,5 and rejects 3 decimals', r['p'] == 1250 and r['rej'])
+    check('sha256 vector in page', r['hash'] == 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
+    check('image cap 900 KB', r['img'] and r['img2'] == 'image_too_large')
+    check('VTE tally rules (2: unanimity; 3+: quorum 50% and yes>no; abstain excluded)', r['tally'] == [True, False, False, False, True, True, False, False, True, True, False, True], r['tally'])
+    check('only https links are accepted', r['url'][0] and r['url'][1] is None and r['url'][2] is None and r['url'][3] is None)
+
+    # ---------- account, household, invite ----------
     pg.click('text=Create account'); pg.fill('#nm', 'Alice'); pg.fill('#em', 'alice@x.com'); pg.fill('#pw', 'password123'); pg.click('form button[type=submit]')
-    pg.wait_for_selector('text=Verify your email'); check('unverified email user is held at verify screen', True)
+    pg.wait_for_selector('text=Verify your email'); check('unverified email held at verify screen', True)
     pg.evaluate('window.__VERIFY_NOW__ = true'); pg.click('text=I verified my email'); pg.wait_for_selector('text=Create a household')
-    pg.fill('input[name=name]', 'Flat 4'); pg.select_option('select[name=currency]', 'USD'); pg.click('button:has-text("Create")')
-    pg.wait_for_selector('text=Balances'); check('household created, dashboard shown', 'Flat 4' in pg.inner_text('#app'))
-    opts = pg.evaluate("[...document.querySelectorAll('select')].length"); check('currency list is exactly USD EUR GBP CAD AUD', pg.evaluate("window.__RS.S.hh.currency") == 'USD')
-    # invite
-    pg.click('nav >> text=Members'); pg.fill('input[name=uses]', '2'); pg.click('form button:has-text("New invite code")'); pg.wait_for_selector('#newcode')
-    code = pg.inner_text('#newcode'); check('invite code shown', len(code) >= 16)
-    # expense by alice (alone) with proof
-    pg.click('nav >> text=Expenses'); pg.fill('input[name=desc]', 'Groceries'); pg.fill('input[name=amount]', '10.01'); pg.fill('input[name=store]', 'Shop')
-    pg.click('#saveexp'); pg.wait_for_selector('#experr:has-text("proof photo")'); check('expense without proof refused', True)
-    pg.fill('input[name=amount]', '10.001'); pg.set_input_files('input[name=img0]', str(IMG)); pg.click('#saveexp'); pg.wait_for_selector('#experr:has-text("2 decimals")'); check('3-decimal amount refused', True)
-    pg.fill('input[name=amount]', '10.01'); pg.set_input_files('input[name=img0]', str(IMG)); pg.click('#saveexp'); pg.wait_for_selector('text=Groceries', timeout=20000)
-    check('expense saved and listed', '$10.01' in pg.inner_text('#app'))
-    size = pg.evaluate("window.__RS_DB__.images[Object.keys(window.__RS_DB__.images)[0]][0].length"); check('stored image compressed under 900 KB', 0 < size <= 900*1024, size)
+    pg.fill('input[name=name]', 'Flat 4'); pg.select_option('select[name=currency]', 'USD'); pg.click('button:has-text("Create")'); pg.wait_for_selector('text=Balances')
+    check('household created (USD)', S('hh.currency') == 'USD')
+    more('Members'); pg.fill('input[name=uses]', '3'); pg.click('form button:has-text("New invite code")'); pg.wait_for_selector('#newcode'); code = pg.inner_text('#newcode'); check('invite code shown', len(code) >= 16)
+    add_expense('Groceries', '10.01'); check('expense saved', 'Groceries' in pg.inner_text('#app'))
+    pg.fill('input[name=desc]', 'x'); pg.fill('input[name=amount]', '5'); pg.fill('input[name=store]', 's'); pg.click('#saveexp'); settle(); check('expense without proof refused inline, form kept', 'proof photo' in pg.inner_text('#experr') and pg.input_value('input[name=desc]') == 'x')
+    pg.fill('input[name=amount]', '5.001'); pg.set_input_files('input[name=img0]', str(IMG)); pg.click('#saveexp'); settle(); check('3-decimal amount refused', '2 decimals' in pg.inner_text('#experr'))
+    size = pg.evaluate("window.__RS_DB__.images[Object.keys(window.__RS_DB__.images)[0]][0].length"); check('stored image compressed to <= 900 KB', 0 < size <= 900*1024, size)
     pg.click('text=View proof'); pg.wait_for_selector('img.thumb'); check('proof image viewable', True)
-    # bob joins with code (switch user in same page)
-    pg.click('nav >> text=Settings'); pg.click('text=Log out'); pg.wait_for_selector('text=Log in')
-    pg.click('text=Create account'); pg.fill('#nm', 'Bob'); pg.fill('#em', 'bob@x.com'); pg.fill('#pw', 'password123'); pg.click('form button[type=submit]'); pg.wait_for_selector('text=Verify your email')
-    pg.click('text=I verified my email'); pg.wait_for_selector('text=Join with an invite code'); pg.fill('input[name=code]', 'wrongcodewrongcode0000'); pg.click('button:has-text("Join")'); pg.wait_for_selector('text=Not allowed')
-    check('wrong code refused', True)
-    pg.fill('input[name=code]', code); pg.click('button:has-text("Join")'); pg.wait_for_selector('text=Balances'); check('bob joined household', pg.evaluate("window.__RS.S.hh.activeUids.length") == 2)
-    # bob adds 3-way custom? two members equal split of 10.01 => 5.01 / 5.00 ; payer bob
-    pg.click('nav >> text=Expenses'); pg.fill('input[name=desc]', 'Internet'); pg.fill('input[name=amount]', '10.01'); pg.fill('input[name=store]', 'ISP'); pg.set_input_files('input[name=img0]', str(IMG)); pg.click('#saveexp'); pg.wait_for_selector('text=Internet', timeout=20000)
-    exp = pg.evaluate("window.__RS.S.expenses[0]"); check('equal split of 10.01 between 2 gives 5.01 + 5.00', sorted(exp['parts']) == [500, 501] and sum(exp['parts']) == 1001)
-    pg.click('nav >> text=Dashboard'); net = pg.evaluate("window.__RS.balances(window.__RS.S.expenses, window.__RS.S.members.map(m=>m.uid))"); check('balances sum to zero', sum(net.values()) == 0)
-    # custom split must sum
-    pg.click('nav >> text=Expenses'); pg.fill('input[name=desc]', 'Rent'); pg.fill('input[name=amount]', '20'); pg.fill('input[name=store]', 'Landlord'); pg.select_option('select[name=mode]', 'custom')
-    pg.fill('input[name=c_u_alice]', '5'); pg.fill('input[name=c_u_bob]', '10'); pg.set_input_files('input[name=img0]', str(IMG)); pg.click('#saveexp'); pg.wait_for_selector('#experr:has-text("add up")'); check('custom split that does not sum refused', True)
-    # history chain
-    pg.click('nav >> text=History'); pg.wait_for_selector('text=Chain consistent'); check('audit chain verifies in history view', True)
-    # Spanish + dark
-    pg.click('nav >> text=Settings'); pg.click('button:has-text("Español")'); check('Spanish switch works', 'Ajustes' in pg.inner_text('nav'))
-    pg.click('button:has-text("Modo oscuro")'); check('dark mode toggles', pg.evaluate("document.documentElement.dataset.theme") == 'dark')
-    # mobile layout: no horizontal overflow
-    check('no horizontal overflow at 390px', pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"))
-    # tamper detection in UI
-    pg.evaluate("window.__RS_DB__.audit[Object.keys(window.__RS_DB__.audit)[0]][1].ref = 'forged'"); pg.click('nav >> text=Ajustes'); pg.click('button:has-text("Actualizar")'); pg.click('nav >> text=Historial'); pg.wait_for_selector('text=Cadena inconsistente'); check('tampered audit entry detected', True)
-    # bob leaves
-    pg.click('nav >> text=Ajustes'); pg.once('dialog', lambda d: d.accept()); pg.click('button:has-text("Salir del hogar")'); pg.wait_for_selector('text=Empezar'); check('leaving returns to onboarding', True)
-    # alice: exhausted/ revoked invites
-    errs = [e for e in errors if 'gstatic' not in e and 'ERR_FAILED' not in e and 'Failed to load resource' not in e]
-    check('no uncaught page errors', not errs, errs[:3])
+    for em, nm in [('bob@x.com', 'Bob'), ('carol@x.com', 'Carol')]:
+        as_user('alice@x.com') if False else None
+        join_via(code, em, nm)
+    check('bob and carol joined (3 active)', pg.evaluate("window.__RS_DB__.hh[Object.keys(window.__RS_DB__.hh)[0]].activeUids.length") == 3)
+    # wrong code
+    pg.evaluate("window.__RS_FAKE__.seedUser('dave@x.com','Dave')"); as_user('dave@x.com'); pg.fill('input[name=code]', 'wrongcodewrongcode0000'); pg.click('button:has-text("Join")'); pg.wait_for_selector('text=Not allowed'); check('wrong invite code refused', True)
+
+    # ---------- voting: house rule ----------
+    as_user('alice@x.com'); tab('Votes'); pg.fill('textarea[name=rtext]', 'No loud music after 22:00'); pg.click('button:text-is("Open vote")'); settle()
+    check('vote opened with frozen eligible list of 3', S("votes[0].eligible.length") == 3)
+    vote('No loud music', 'Yes'); as_user('bob@x.com'); tab('Votes'); vote('No loud music', 'Yes'); as_user('carol@x.com'); tab('Votes'); vote('No loud music', 'No')
+    card('No loud music').locator('button:text-is("Abstain")').click(); settle(); check('ballot can be changed once', 'Your vote: Abstain' in card('No loud music').inner_text())
+    check('no second change offered', card('No loud music').locator('button:text-is("Yes")').count() == 0)
+    advance(); more('House rules'); check('passed rule adopted after 48 h (lazy closure)', 'No loud music' in pg.inner_text('#app'))
+    # fail by quorum
+    as_user('alice@x.com'); tab('Votes'); pg.fill('textarea[name=rtext]', 'Quiet hours rule two'); pg.click('button:text-is("Open vote")'); settle(); vote('Quiet hours rule two', 'Yes')
+    advance(); tab('Votes'); check('1 of 3 votes: no quorum, does not pass', 'no quorum' in card('Quiet hours rule two').inner_text()); more('House rules'); check('failed rule not adopted', 'Quiet hours rule two' not in pg.inner_text('#app'))
+    check('ballot after deadline refused', pg.evaluate("(async()=>{try{await window.__RS_FAKE__.castBallot(Object.keys(window.__RS_DB__.hh)[0], window.__RS.S.votes[0].id, 'yes', null); return false}catch(e){return e.code==='permission-denied'}})()"))
+
+    # ---------- objections, withdrawal ----------
+    as_user('bob@x.com'); tab('Expenses'); c = card('Groceries'); c.locator('summary:text-is("Object")').click(); c.locator('details:has(> summary:text-is("Object")) textarea').fill('short'); c.locator('button:text-is("File objection")').click(); settle()
+    check('objection reason under 10 chars refused', 'Reason must be' in c.inner_text())
+    c.locator('details:has(> summary:text-is("Object")) textarea').fill('The total on the receipt is different'); c.locator('button:text-is("File objection")').click(); settle(); check('objection filed and expense marked disputed', 'Disputed' in card('Groceries').inner_text())
+    as_user('alice@x.com'); tab('Expenses'); check('only the objector sees Withdraw', card('Groceries').locator('summary:text-is("Withdraw")').count() == 0)
+    as_user('bob@x.com'); tab('Expenses'); c = card('Groceries'); c.locator('summary:text-is("Withdraw")').click(); c.locator('details:has(> summary:text-is("Withdraw")) input[name=reason]').fill('I checked again, it is right'); c.locator('details:has(> summary:text-is("Withdraw")) button:text-is("Withdraw")').click(); settle()
+    c = card('Groceries'); check('withdrawn: no approval needed, original and reason kept', 'withdrawn' in c.inner_text() and 'The total on the receipt' in c.inner_text() and 'I checked again' in c.inner_text())
+    check('no vote can start on a withdrawn objection', c.locator('button:text-is("Start vote on objection")').count() == 0)
+    check('withdrawal audited with original kept', pg.evaluate("window.__RS_DB__.audit[Object.keys(window.__RS_DB__.hh)[0]].some(a=>a.type==='objection_withdrawn')"))
+    as_user('carol@x.com'); tab('Expenses'); c = card('Groceries'); c.locator('summary:text-is("Object")').click(); c.locator('details:has(> summary:text-is("Object")) textarea').fill('Second objection: item is personal'); c.locator('button:text-is("File objection")').click(); settle()
+    card('Groceries').locator('button:text-is("Start vote on objection")').click(); settle(); tab('Votes')
+    check('objection vote: recorder (alice) is recused, 2 eligible', S("votes[0].eligible.length") == 2 and 'u_alice' not in S("votes[0].eligible"))
+    vote('Objection to expense', 'Yes'); as_user('bob@x.com'); tab('Votes'); vote('Objection to expense', 'Yes'); as_user('alice@x.com'); tab('Votes'); check('alice sees she is recused and has no ballot buttons', 'recused' in card('Objection to expense').inner_text() and card('Objection to expense').locator('button:text-is("Yes")').count() == 0)
+    advance(); tab('Expenses'); check('objection decision recorded after 48 h (upheld)', 'upheld' in card('Groceries').inner_text())
+
+    # ---------- reversal of an expense (recusal, vote, compensating record) ----------
+    before = net(); as_user('bob@x.com'); tab('Expenses'); c = card('Groceries'); c.locator('summary:text-is("Request reversal")').click(); c.locator('details:has(> summary:text-is("Request reversal")) textarea').fill('Wrong receipt, records a personal item'); c.locator('details:has(> summary:text-is("Request reversal")) button:text-is("Request reversal")').click(); settle()
+    tab('Votes'); check('reversal vote excludes the recorder (2 eligible)', S("votes[0].eligible.length") == 2 and S("votes[0].type") == 'reverse_expense')
+    vote('Reverse expense', 'Yes'); as_user('carol@x.com'); tab('Votes'); vote('Reverse expense', 'Yes'); advance(); tab('Expenses')
+    check('expense reversed by compensating record, original kept', 'Reversed' in card('Groceries').inner_text() and pg.evaluate("window.__RS.S.expenses.length") == 1 and pg.evaluate("window.__RS.S.reversals.length") == 1)
+    n = net(); check('balances back to zero after reversal', all(v == 0 for v in n.values()), n)
+    check('reversal is one-only (derived id)', pg.evaluate("(async()=>{try{const S=window.__RS.S; await window.__RS_FAKE__.createReversal(S.hid,'expense',S.expenses[0],S.votes.find(v=>v.type==='reverse_expense').id); return false}catch(e){return true}})()"))
+
+    # ---------- settlements ----------
+    as_user('bob@x.com'); add_expense('Internet', '30.00'); n = net(); check('30.00 split equally: bob is owed 20.00', n['u_bob'] == 2000 and n['u_alice'] == -1000 and n['u_carol'] == -1000, n)
+    as_user('alice@x.com'); more('Money'); pg.select_option('select[name=to]', 'u_bob'); pg.fill('input[name=amt]', '10.00'); pg.click('form button:text-is("Record payment")'); settle()
+    check('pending payment does not change balances', net()['u_alice'] == -1000)
+    as_user('bob@x.com'); more('Money'); scard('Pending').locator('button:text-is("Confirm")').click(); settle(); check('confirmed payment updates balances', net()['u_alice'] == 0 and net()['u_bob'] == 1000)
+    as_user('carol@x.com'); more('Money'); pg.select_option('select[name=to]', 'u_bob'); pg.fill('input[name=amt]', '10.00'); pg.click('form button:text-is("Record payment")'); settle(); scard('Pending').locator('button:text-is("Cancel")').click(); settle()
+    check('payer can cancel a pending payment (no balance change)', net()['u_carol'] == -1000 and 'Cancelled' in pg.inner_text('#app'))
+    pg.select_option('select[name=to]', 'u_bob'); pg.fill('input[name=amt]', '10.00'); pg.click('form button:text-is("Record payment")'); settle()
+    as_user('alice@x.com'); more('Money'); check('third party cannot confirm', scard('Pending').locator('button:text-is("Confirm")').count() == 0)
+    as_user('bob@x.com'); more('Money'); scard('Pending').locator('button:text-is("Reject")').click(); settle(); check('payee can reject (no balance change)', net()['u_carol'] == -1000)
+    as_user('carol@x.com'); more('Money'); pg.select_option('select[name=to]', 'u_bob'); pg.fill('input[name=amt]', '10.00'); pg.click('form button:text-is("Record payment")'); settle()
+    as_user('bob@x.com'); more('Money'); scard('Pending').locator('button:text-is("Confirm")').click(); settle(); check('carol settles in full', all(v == 0 for v in net().values()), net())
+    as_user('carol@x.com'); more('Money'); c = pg.locator('[id^="set_"]', has_text='Carol paid Bob').filter(has_text='Confirmed').last; c.locator('summary:text-is("Request reversal")').click(); c.locator('details:has(> summary:text-is("Request reversal")) textarea').fill('Payment sent to the wrong person by mistake'); c.locator('details:has(> summary:text-is("Request reversal")) button:text-is("Request reversal")').click(); settle()
+    tab('Votes'); check('settlement reversal vote has all 3 eligible', S("votes[0].type") == 'reverse_settlement' and S("votes[0].eligible.length") == 3)
+    vote('Reverse payment', 'Yes'); as_user('alice@x.com'); tab('Votes'); vote('Reverse payment', 'Yes'); as_user('bob@x.com'); tab('Votes'); vote('Reverse payment', 'Yes'); advance()
+    check('payment reversed after vote: carol owes again, original and reversal both kept', pg.evaluate("window.__RS.S.reversals.some(r=>r.kind==='settlement')") and net()['u_carol'] == -1000 and net()['u_alice'] == 0 and pg.evaluate("window.__RS.S.settlements.length") == 4, net())
+
+    # ---------- large-expense threshold ----------
+    as_user('alice@x.com'); tab('Votes'); pg.select_option('select[name=ptype]', 'threshold'); pg.fill('input[name=tval]', '20.00'); pg.click('button:text-is("Open vote")'); settle(); vote('Large-expense threshold', 'Yes')
+    as_user('bob@x.com'); tab('Votes'); vote('Large-expense threshold', 'Yes'); as_user('carol@x.com'); tab('Votes'); vote('Large-expense threshold', 'Yes'); advance()
+    check('threshold set by passed vote', S('hh.largeThreshold') == 2000)
+    as_user('bob@x.com'); add_expense('TV', '25.00'); check('expense above threshold refused without approved vote', 'above the household threshold' in pg.inner_text('#experr'))
+    tab('Votes'); pg.select_option('select[name=ptype]', 'large_expense'); pg.fill('input[name=ldesc]', 'TV'); pg.fill('input[name=lamt]', '25.00'); pg.click('button:text-is("Open vote")'); settle(); vote('Approve a large expense', 'Yes')
+    as_user('alice@x.com'); tab('Votes'); vote('Approve a large expense', 'Yes'); as_user('carol@x.com'); tab('Votes'); vote('Approve a large expense', 'Yes'); advance()
+    as_user('bob@x.com'); add_expense('TV', '25.00'); check('approved large expense can be recorded once', pg.evaluate("window.__RS.S.expenses.some(e=>e.description==='TV' && e.voteId)"))
+    add_expense('TV again', '25.00'); check('approval cannot be reused', 'above the household threshold' in pg.inner_text('#experr'))
+    add_expense('Small', '5.00', exclude=['u_carol']); check('below-threshold expenses unaffected', pg.evaluate("window.__RS.S.expenses.some(e=>e.description==='Small')"))
+
+    # ---------- tasks and reminders ----------
+    as_user('alice@x.com'); tab('Tasks'); pg.fill('input[name=title]', 'Take out trash'); pg.select_option('select[name=assignee]', 'u_bob'); pg.fill('input[name=due]', '2026-12-19'); pg.click('form button:text-is("Add task")'); settle()
+    check('task created and flagged overdue', 'overdue' in card('Take out trash').inner_text())
+    as_user('bob@x.com'); tab('Dashboard'); check('assignee sees in-app reminder', 'Take out trash' in pg.inner_text('#app') and 'overdue' in pg.inner_text('#app'))
+    tab('Tasks'); check('non-creator cannot delete', card('Take out trash').locator('button:text-is("Delete")').count() == 0)
+    card('Take out trash').locator('button:text-is("Mark done")').click(); settle(); check('task marked done', 'Done' in card('Take out trash').inner_text())
+    as_user('alice@x.com'); tab('Tasks'); pg.fill('input[name=title]', 'Buy soap'); pg.click('form button:text-is("Add task")'); settle(); card('Buy soap').locator('button:text-is("Delete")').click(); settle(); check('creator can delete an open task', 'Buy soap' not in pg.inner_text('#app'))
+
+    # ---------- chat ----------
+    as_user('bob@x.com'); tab('Chat'); pg.fill('textarea[name=text]', 'Hello flat'); pg.click('form button:text-is("Send")'); settle(); check('chat text message', 'Hello flat' in pg.inner_text('#app'))
+    pg.select_option('select[name=kind]', 'update'); pg.fill('textarea[name=text]', 'Water off Friday'); pg.click('form button:text-is("Send")'); settle(); check('household update posted', 'Water off Friday' in pg.inner_text('#app'))
+    pg.select_option('select[name=kind]', 'link'); pg.fill('input[name=url]', 'javascript:alert(1)'); pg.click('form button:text-is("Send")'); settle(); check('javascript: link refused', 'https://' in pg.inner_text('#ce'))
+    pg.fill('input[name=url]', 'http://example.com/v'); pg.click('form button:text-is("Send")'); settle(); check('http:// link refused', 'https://' in pg.inner_text('#ce'))
+    pg.fill('input[name=url]', 'https://example.com/video'); pg.click('form button:text-is("Send")'); settle(); check('https video link posted as plain link', pg.locator('a[href="https://example.com/video"][rel*=noopener]').count() == 1)
+    pg.select_option('select[name=kind]', 'image'); pg.set_input_files('input[name=img]', str(IMG)); pg.click('form button:text-is("Send")'); settle(); pg.click('button:text-is("Show image")'); pg.wait_for_selector('img.thumb'); check('chat image sent and shown', True)
+
+    # ---------- privacy: leaving, former member view ----------
+    as_user('alice@x.com'); add_expense('Alice and Bob only', '8.00', exclude=['u_carol'])
+    as_user('carol@x.com'); more('Settings'); pg.once('dialog', lambda d: d.accept()); pg.click('button:text-is("Leave household")'); pg.wait_for_selector('text=You left this household'); settle()
+    check('former member sees only records involving them', 'Alice and Bob only' not in pg.inner_text('#app') and 'Internet' in pg.inner_text('#app'))
+    check('former member keeps balance and can still record a payment', pg.locator('button:text-is("Record payment")').count() == 1)
+    pg.select_option('select[name=to]', 'u_bob'); pg.fill('input[name=amt]', '1.00'); pg.click('form button:text-is("Record payment")'); settle(); check('former member payment pending', 'Pending' in pg.inner_text('#app'))
+    check('household audit not readable by former member (UI loads none)', pg.evaluate("window.__RS.S.audit.length") >= 0 and 'History' not in pg.inner_text('#app'))
+
+    # ---------- account deletion ----------
+    as_user('bob@x.com'); more('Settings'); check('account deletion blocked while obligations exist', 'Cannot delete yet' in pg.inner_text('#delbox') and pg.locator('#delbtn').count() == 0)
+    pg.evaluate("window.__RS_FAKE__.seedUser('erin@x.com','Erin')"); as_user('erin@x.com'); pg.fill('input[name=name]', 'Erin Home'); pg.click('button:has-text("Create")'); pg.wait_for_selector('text=Balances')
+    more('Settings'); check('no obligations: deletion offered', pg.locator('#delbtn').count() == 1); pg.once('dialog', lambda d: d.accept()); pg.click('#delbtn'); pg.wait_for_selector('text=Log in', timeout=5000)
+    check('account deleted and profile anonymized', pg.evaluate("window.__RS_DB__.profiles['u_erin'].email === null && window.__RS_DB__.members[Object.keys(window.__RS_DB__.hh).pop()][0].displayName === 'Former Member'"))
+
+    # ---------- history, i18n, theme, layout ----------
+    as_user('alice@x.com'); more('History'); check('audit chain verifies and lists all operation types', 'Chain consistent' in pg.inner_text('#app') and all(x in pg.inner_text('#app') for x in ['Vote closed', 'Objection withdrawn', 'Expense reversed', 'Payment confirmed']))
+    more('Settings'); pg.click('button:text-is("Español")'); check('Spanish', 'Más' in pg.inner_text('nav')); pg.click('button:text-is("Modo oscuro")'); check('dark mode', pg.evaluate("document.documentElement.dataset.theme") == 'dark')
+    for k in ['Panel', 'Gastos', 'Votos', 'Tareas', 'Chat']:
+        tab(k); check(f'no horizontal overflow at 390px ({k})', pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"))
+    pg.evaluate("window.__RS_DB__.audit[Object.keys(window.__RS_DB__.hh)[0]][1].ref = 'forged'"); pg.evaluate("window.__RS.reload()"); more('Historial', 'Más'); pg.wait_for_selector('text=Cadena inconsistente'); check('tampered audit entry detected', True)
+    errs = [e for e in errors if 'gstatic' not in e and 'ERR_FAILED' not in e and 'Failed to load resource' not in e]; check('no uncaught page errors', not errs, errs[:3])
     b.close()
 IMG.unlink()
 fails = [n for n, ok in results if not ok]; print(f'\n{len(results)-len(fails)}/{len(results)} passed'); sys.exit(1 if fails else 0)

@@ -14,6 +14,14 @@ service cloud.firestore {
     function invPath(code) { return /databases/$(database)/documents/invites/$(code); }
     function isActive(hid) { return signedIn() && request.auth.uid in get(hhPath(hid)).data.activeUids; }
     function validId(s) { return s is string && s.matches('^[A-Za-z0-9_-]{16,40}$'); }
+    function colPath(hid, col, id) { return /databases/$(database)/documents/households/$(hid)/$(col)/$(id); }
+    function votePath(hid, vid) { return /databases/$(database)/documents/households/$(hid)/votes/$(vid); }
+    function resultPath(hid, vid) { return /databases/$(database)/documents/households/$(hid)/votes/$(vid)/result/final; }
+    function ballotPath(hid, vid, bid) { return /databases/$(database)/documents/households/$(hid)/votes/$(vid)/ballots/$(bid); }
+    // A vote that closed with passed == true, of the given type.
+    function passedVote(hid, vid, type) { return get(votePath(hid, vid)).data.type == type && get(resultPath(hid, vid)).data.passed == true; }
+    function reasonOk(p) { return p.get('reason', '') is string && p.get('reason', '').size() >= 10 && p.get('reason', '').size() <= 500; }
+    function involved(d) { return request.auth.uid in d.get('uids', []) || request.auth.uid == d.get('payerUid', '') || request.auth.uid == d.get('from', '') || request.auth.uid == d.get('to', ''); }
     function currencyOk(c) { return c in ['USD', 'EUR', 'GBP', 'CAD', 'AUD']; }  // 2-minor-unit currencies only (v1)
 
     // The audit entry created in the SAME batch must match this operation.
@@ -65,7 +73,7 @@ service cloud.firestore {
 
     // ---------- households ----------
     match /households/{hid} {
-      allow get: if signedIn() && request.auth.uid in resource.data.activeUids;
+      allow get: if signedIn() && (request.auth.uid in resource.data.activeUids || exists(memPath(hid, request.auth.uid)));
       allow list: if false;
 
       allow create: if signedIn() && validId(hid)
@@ -81,8 +89,20 @@ service cloud.firestore {
         && existsAfter(auditPath(hid, 1));
 
       // Join (+1 member, cap) or leave (-1, self only). Nothing else on the household doc is ever editable.
-      allow update: if signedIn()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeUids'])
+      allow update: if signedIn() && (
+        // settings changed by an approved vote (large-expense threshold, currency)
+        ( request.auth.uid in resource.data.activeUids
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['largeThreshold', 'settingVoteId', 'auditSeq'])
+          && passedVote(hid, request.resource.data.settingVoteId, 'threshold')
+          && get(votePath(hid, request.resource.data.settingVoteId)).data.payload.get('value', -1) == request.resource.data.largeThreshold
+          && linked(hid, request.resource.data.auditSeq, 'setting_changed', request.resource.data.settingVoteId) )
+        || ( request.auth.uid in resource.data.activeUids
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currency', 'settingVoteId', 'auditSeq'])
+          && passedVote(hid, request.resource.data.settingVoteId, 'currency_change')
+          && get(votePath(hid, request.resource.data.settingVoteId)).data.payload.get('value', '') == request.resource.data.currency
+          && currencyOk(request.resource.data.currency)
+          && linked(hid, request.resource.data.auditSeq, 'setting_changed', request.resource.data.settingVoteId) )
+        || ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['activeUids'])
         && (
           ( // join
             !(request.auth.uid in resource.data.activeUids)
@@ -97,12 +117,12 @@ service cloud.firestore {
             && resource.data.activeUids.hasAll(request.resource.data.activeUids)
             && !(request.auth.uid in request.resource.data.activeUids)
             && getAfter(memPath(hid, request.auth.uid)).data.status == 'left'
-          ));
+          ))));
       allow delete: if false;
 
       // ----- members (no owner/admin roles: all members are equal) -----
       match /members/{uid} {
-        allow read: if signedIn() && (request.auth.uid == uid || isActive(hid));
+        allow read: if signedIn() && exists(memPath(hid, request.auth.uid));
         allow create: if signedIn() && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['uid', 'displayName', 'status', 'joinedAt', 'inviteCode', 'auditSeq'])
           && request.resource.data.keys().hasAll(['uid', 'displayName', 'status', 'joinedAt'])
@@ -147,7 +167,9 @@ service cloud.firestore {
           && request.resource.data.seq is int && seq == string(request.resource.data.seq)
           && request.resource.data.actor == request.auth.uid
           && request.resource.data.at == request.time
-          && request.resource.data.type in ['household_created', 'member_joined', 'member_left', 'invite_created', 'invite_revoked', 'expense_created']
+          && request.resource.data.type in ['household_created', 'member_joined', 'member_left', 'invite_created', 'invite_revoked', 'expense_created',
+              'vote_opened', 'vote_closed', 'objection_filed', 'objection_withdrawn', 'expense_reversed', 'settlement_recorded', 'settlement_confirmed',
+              'settlement_cancelled', 'settlement_rejected', 'settlement_reversed', 'rule_adopted', 'setting_changed']
           && request.resource.data.ref is string
           && request.resource.data.hash == hashing.sha256(request.resource.data.prevHash + '|' + string(request.resource.data.seq) + '|'
                + request.resource.data.actor + '|' + request.resource.data.type + '|' + request.resource.data.ref).toHexString()
@@ -180,9 +202,9 @@ service cloud.firestore {
         function okPart(parts, i) { return parts.size() <= i || (parts[i] is int && parts[i] >= 0); }
         function nearEqual(parts, i, a, n) { return parts.size() <= i || (parts[i] * n > a - n && parts[i] * n < a + n); }
         function sum8(parts) { return p(parts, 0) + p(parts, 1) + p(parts, 2) + p(parts, 3) + p(parts, 4) + p(parts, 5) + p(parts, 6) + p(parts, 7); }
-        allow read: if isActive(hid);
+        allow read: if isActive(hid) || (signedIn() && involved(resource.data));
         allow create: if isActive(hid) && validId(eid)
-          && request.resource.data.keys().hasOnly(['payerUid', 'amount', 'uids', 'parts', 'splitType', 'currency', 'description', 'createdBy', 'createdAt', 'auditSeq', 'proofId'])
+          && request.resource.data.keys().hasOnly(['payerUid', 'amount', 'uids', 'parts', 'splitType', 'currency', 'description', 'createdBy', 'createdAt', 'auditSeq', 'proofId', 'voteId'])
           && request.resource.data.keys().hasAll(['payerUid', 'amount', 'uids', 'parts', 'splitType', 'currency', 'description', 'createdBy', 'createdAt', 'auditSeq', 'proofId'])
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.createdAt == request.time
@@ -208,6 +230,10 @@ service cloud.firestore {
                 && nearEqual(request.resource.data.parts, 5, request.resource.data.amount, request.resource.data.uids.size())
                 && nearEqual(request.resource.data.parts, 6, request.resource.data.amount, request.resource.data.uids.size())
                 && nearEqual(request.resource.data.parts, 7, request.resource.data.amount, request.resource.data.uids.size())))
+          && (get(hhPath(hid)).data.get('largeThreshold', 0) == 0 || request.resource.data.amount <= get(hhPath(hid)).data.largeThreshold
+              || (passedVote(hid, request.resource.data.get('voteId', 'none'), 'large_expense')
+                  && get(votePath(hid, request.resource.data.voteId)).data.payload.get('amount', -1) == request.resource.data.amount
+                  && existsAfter(colPath(hid, 'voteUses', request.resource.data.voteId))))
           && request.resource.data.proofId == 'p_' + eid
           && existsAfter(/databases/$(database)/documents/households/$(hid)/proofs/$('p_' + eid))
           && linked(hid, request.resource.data.auditSeq, 'expense_created', eid);
@@ -245,9 +271,250 @@ service cloud.firestore {
           allow update, delete: if false;
         }
       }
+
+      // ----- one-time use marker for an approved large-expense vote -----
+      match /voteUses/{vid} {
+        allow read: if isActive(hid);
+        allow create: if isActive(hid) && request.resource.data.keys().hasOnly(['expenseId'])
+          && existsAfter(colPath(hid, 'expenses', request.resource.data.expenseId))
+          && getAfter(colPath(hid, 'expenses', request.resource.data.expenseId)).data.get('voteId', '') == vid;
+        allow update, delete: if false;
+      }
+
+      // ----- votes: frozen eligible list, 48 h, tally counters moved with each ballot, result recorded after the deadline -----
+      match /votes/{vid} {
+        function eligibleOk(d) {
+          let act = get(hhPath(hid)).data.activeUids;
+          return (d.type in ['reverse_expense', 'objection'] && d.subjectOwner in act)
+            ? (d.eligible.size() == act.size() - 1 && !(d.subjectOwner in d.eligible))
+            : d.eligible.size() == act.size();
+        }
+        function subjectOk(d) {
+          let p = d.payload;
+          return (d.type == 'reverse_expense' && reasonOk(p) && exists(colPath(hid, 'expenses', d.subject))
+                  && !exists(colPath(hid, 'reversals', 'rev_' + d.subject))
+                  && get(colPath(hid, 'expenses', d.subject)).data.createdBy == d.subjectOwner)
+            || (d.type == 'reverse_settlement' && reasonOk(p) && d.subjectOwner == ''
+                  && !exists(colPath(hid, 'reversals', 'rev_' + d.subject))
+                  && get(colPath(hid, 'settleResolutions', d.subject)).data.status == 'confirmed')
+            || (d.type == 'objection' && d.payload.keys().size() == 0
+                  && !exists(colPath(hid, 'objWithdrawals', d.subject)) && !exists(colPath(hid, 'objDecisions', d.subject))
+                  && get(colPath(hid, 'objections', d.subject)).data.expenseOwner == d.subjectOwner)
+            || (d.type == 'house_rule' && d.subject == '' && d.subjectOwner == '' && p.get('text', '') is string && p.get('text', '').size() >= 1 && p.get('text', '').size() <= 500)
+            || (d.type == 'threshold' && d.subject == '' && d.subjectOwner == '' && p.get('value', -1) is int && p.get('value', -1) >= 0 && p.get('value', -1) < 1000000000000)
+            || (d.type == 'currency_change' && d.subject == '' && d.subjectOwner == '' && currencyOk(p.get('value', '')) && p.get('value', '') != get(hhPath(hid)).data.currency)
+            || (d.type == 'large_expense' && d.subject == '' && d.subjectOwner == '' && p.get('amount', -1) is int && p.get('amount', -1) > 0
+                  && p.get('description', '') is string && p.get('description', '').size() >= 1 && p.get('description', '').size() <= 120);
+        }
+        function tallyOk(v0, v1, c, prev) {
+          return v1.yes == v0.yes + (c == 'yes' ? 1 : 0) - (prev == 'yes' ? 1 : 0)
+              && v1.no == v0.no + (c == 'no' ? 1 : 0) - (prev == 'no' ? 1 : 0)
+              && v1.abstain == v0.abstain + (c == 'abstain' ? 1 : 0) - (prev == 'abstain' ? 1 : 0);
+        }
+        function resultOk(v, d) {
+          return d.yes == v.yes && d.no == v.no && d.abstain == v.abstain && d.eligibleCount == v.eligible.size()
+            && d.quorumMet == (v.eligible.size() <= 2 ? (v.yes + v.no + v.abstain == v.eligible.size()) : ((v.yes + v.no + v.abstain) * 2 >= v.eligible.size()))
+            && d.passed == (v.eligible.size() <= 2 ? (v.yes == v.eligible.size()) : (d.quorumMet && v.yes > v.no));
+        }
+        allow read: if isActive(hid);
+        allow create: if isActive(hid) && validId(vid)
+          && request.resource.data.keys().hasOnly(['type', 'subject', 'subjectOwner', 'payload', 'eligible', 'yes', 'no', 'abstain', 'proposedBy', 'openedAt', 'auditSeq'])
+          && request.resource.data.keys().hasAll(['type', 'subject', 'subjectOwner', 'payload', 'eligible', 'yes', 'no', 'abstain', 'proposedBy', 'openedAt', 'auditSeq'])
+          && request.resource.data.type in ['reverse_expense', 'reverse_settlement', 'objection', 'house_rule', 'threshold', 'currency_change', 'large_expense']
+          && request.resource.data.proposedBy == request.auth.uid && request.resource.data.openedAt == request.time
+          && request.resource.data.yes == 0 && request.resource.data.no == 0 && request.resource.data.abstain == 0
+          && request.resource.data.eligible is list && request.resource.data.eligible.size() >= 1
+          && request.resource.data.eligible.toSet().size() == request.resource.data.eligible.size()
+          && get(hhPath(hid)).data.activeUids.hasAll(request.resource.data.eligible)
+          && eligibleOk(request.resource.data) && subjectOk(request.resource.data)
+          && linked(hid, request.resource.data.auditSeq, 'vote_opened', vid);
+        // tally counters change only together with a NEW ballot created in the same batch
+        allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['yes', 'no', 'abstain'])
+          && request.auth.uid in resource.data.eligible
+          && ((!exists(ballotPath(hid, vid, request.auth.uid + '_1')) && existsAfter(ballotPath(hid, vid, request.auth.uid + '_1')))
+              || (exists(ballotPath(hid, vid, request.auth.uid + '_1')) && !exists(ballotPath(hid, vid, request.auth.uid + '_2'))
+                  && existsAfter(ballotPath(hid, vid, request.auth.uid + '_2'))));
+        allow delete: if false;
+
+        match /ballots/{bid} {
+          allow read: if isActive(hid);
+          allow create: if signedIn()
+            && request.resource.data.keys().hasOnly(['voter', 'choice', 'n', 'prevChoice', 'at'])
+            && request.resource.data.keys().hasAll(['voter', 'choice', 'n', 'at'])
+            && request.resource.data.voter == request.auth.uid && request.resource.data.at == request.time
+            && request.resource.data.choice in ['yes', 'no', 'abstain']
+            && request.auth.uid in get(votePath(hid, vid)).data.eligible
+            && request.time < get(votePath(hid, vid)).data.openedAt + duration.value(48, 'h')
+            && !exists(resultPath(hid, vid))
+            && ((request.resource.data.n == 1 && bid == request.auth.uid + '_1' && !('prevChoice' in request.resource.data)
+                 && tallyOk(get(votePath(hid, vid)).data, getAfter(votePath(hid, vid)).data, request.resource.data.choice, ''))
+                || (request.resource.data.n == 2 && bid == request.auth.uid + '_2' && exists(ballotPath(hid, vid, request.auth.uid + '_1'))
+                 && request.resource.data.prevChoice == get(ballotPath(hid, vid, request.auth.uid + '_1')).data.choice
+                 && request.resource.data.prevChoice != request.resource.data.choice
+                 && tallyOk(get(votePath(hid, vid)).data, getAfter(votePath(hid, vid)).data, request.resource.data.choice, request.resource.data.prevChoice)));
+          allow update, delete: if false;
+        }
+        match /result/{rid} {
+          allow read: if isActive(hid);
+          allow create: if isActive(hid) && rid == 'final'
+            && request.resource.data.keys().hasOnly(['yes', 'no', 'abstain', 'eligibleCount', 'quorumMet', 'passed', 'closedBy', 'at', 'auditSeq'])
+            && request.resource.data.closedBy == request.auth.uid && request.resource.data.at == request.time
+            && request.time >= get(votePath(hid, vid)).data.openedAt + duration.value(48, 'h')
+            && resultOk(get(votePath(hid, vid)).data, request.resource.data)
+            && (get(votePath(hid, vid)).data.type != 'objection'
+                || (!exists(colPath(hid, 'objWithdrawals', get(votePath(hid, vid)).data.subject))
+                    && existsAfter(colPath(hid, 'objDecisions', get(votePath(hid, vid)).data.subject))))
+            && linked(hid, request.resource.data.auditSeq, 'vote_closed', vid);
+          allow update, delete: if false;
+        }
+      }
+
+      // ----- objections, withdrawals (one-way, no approval needed) and decisions -----
+      match /objections/{oid} {
+        allow read: if isActive(hid);
+        allow create: if isActive(hid) && validId(oid)
+          && request.resource.data.keys().hasOnly(['expenseId', 'objector', 'expenseOwner', 'reason', 'at', 'auditSeq'])
+          && request.resource.data.keys().hasAll(['expenseId', 'objector', 'expenseOwner', 'reason', 'at', 'auditSeq'])
+          && request.resource.data.objector == request.auth.uid && request.resource.data.at == request.time
+          && request.resource.data.reason is string && request.resource.data.reason.size() >= 10 && request.resource.data.reason.size() <= 500
+          && get(colPath(hid, 'expenses', request.resource.data.expenseId)).data.createdBy == request.resource.data.expenseOwner
+          && linked(hid, request.resource.data.auditSeq, 'objection_filed', oid);
+        allow update, delete: if false;
+      }
+      match /objWithdrawals/{oid} {
+        allow read: if isActive(hid);
+        allow create: if isActive(hid)
+          && request.resource.data.keys().hasOnly(['objector', 'reason', 'at', 'auditSeq'])
+          && request.resource.data.objector == request.auth.uid
+          && get(colPath(hid, 'objections', oid)).data.objector == request.auth.uid
+          && request.resource.data.at == request.time
+          && request.resource.data.reason is string && request.resource.data.reason.size() >= 10 && request.resource.data.reason.size() <= 500
+          && !exists(colPath(hid, 'objDecisions', oid))
+          && linked(hid, request.resource.data.auditSeq, 'objection_withdrawn', oid);
+        allow update, delete: if false;
+      }
+      match /objDecisions/{oid} {
+        allow read: if isActive(hid);
+        allow create: if isActive(hid) && request.resource.data.keys().hasOnly(['voteId', 'upheld', 'at'])
+          && request.resource.data.at == request.time
+          && get(votePath(hid, request.resource.data.voteId)).data.type == 'objection'
+          && get(votePath(hid, request.resource.data.voteId)).data.subject == oid
+          && existsAfter(resultPath(hid, request.resource.data.voteId))
+          && getAfter(resultPath(hid, request.resource.data.voteId)).data.passed == request.resource.data.upheld
+          && !exists(colPath(hid, 'objWithdrawals', oid));
+        allow update, delete: if false;
+      }
+
+      // ----- reversals: compensating records created only after an approved vote, one per target (derived id) -----
+      match /reversals/{rid} {
+        allow read: if isActive(hid) || (signedIn() && involved(resource.data));
+        allow create: if isActive(hid) && rid == 'rev_' + request.resource.data.targetId
+          && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
+          && ((request.resource.data.kind == 'expense'
+               && request.resource.data.keys().hasOnly(['kind', 'targetId', 'voteId', 'payerUid', 'amount', 'uids', 'parts', 'createdBy', 'createdAt', 'auditSeq'])
+               && passedVote(hid, request.resource.data.voteId, 'reverse_expense')
+               && get(votePath(hid, request.resource.data.voteId)).data.subject == request.resource.data.targetId
+               && get(colPath(hid, 'expenses', request.resource.data.targetId)).data.amount == request.resource.data.amount
+               && get(colPath(hid, 'expenses', request.resource.data.targetId)).data.payerUid == request.resource.data.payerUid
+               && get(colPath(hid, 'expenses', request.resource.data.targetId)).data.uids == request.resource.data.uids
+               && get(colPath(hid, 'expenses', request.resource.data.targetId)).data.parts == request.resource.data.parts
+               && linked(hid, request.resource.data.auditSeq, 'expense_reversed', request.resource.data.targetId))
+              || (request.resource.data.kind == 'settlement'
+               && request.resource.data.keys().hasOnly(['kind', 'targetId', 'voteId', 'from', 'to', 'amount', 'createdBy', 'createdAt', 'auditSeq'])
+               && passedVote(hid, request.resource.data.voteId, 'reverse_settlement')
+               && get(votePath(hid, request.resource.data.voteId)).data.subject == request.resource.data.targetId
+               && get(colPath(hid, 'settlements', request.resource.data.targetId)).data.amount == request.resource.data.amount
+               && get(colPath(hid, 'settlements', request.resource.data.targetId)).data.from == request.resource.data.from
+               && get(colPath(hid, 'settlements', request.resource.data.targetId)).data.to == request.resource.data.to
+               && linked(hid, request.resource.data.auditSeq, 'settlement_reversed', request.resource.data.targetId)));
+        allow update, delete: if false;
+      }
+
+      // ----- settlements: payer records, payee confirms / rejects, payer may cancel; all create-only, former members allowed -----
+      match /settlements/{sid} {
+        allow read: if isActive(hid) || (signedIn() && involved(resource.data));
+        allow create: if signedIn() && validId(sid)
+          && request.resource.data.keys().hasOnly(['from', 'to', 'amount', 'currency', 'createdBy', 'createdAt', 'auditSeq'])
+          && request.resource.data.keys().hasAll(['from', 'to', 'amount', 'currency', 'createdBy', 'createdAt', 'auditSeq'])
+          && request.resource.data.from == request.auth.uid && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.to != request.resource.data.from
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.amount is int && request.resource.data.amount > 0 && request.resource.data.amount < 1000000000000
+          && request.resource.data.currency == get(hhPath(hid)).data.currency
+          && exists(memPath(hid, request.resource.data.from)) && exists(memPath(hid, request.resource.data.to))
+          && linked(hid, request.resource.data.auditSeq, 'settlement_recorded', sid);
+        allow update, delete: if false;
+      }
+      match /settleResolutions/{sid} {
+        allow read: if signedIn() && (isActive(hid) || involved(get(colPath(hid, 'settlements', sid)).data));
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['status', 'by', 'at', 'auditSeq'])
+          && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time
+          && ((request.resource.data.status in ['confirmed', 'rejected'] && get(colPath(hid, 'settlements', sid)).data.to == request.auth.uid)
+              || (request.resource.data.status == 'cancelled' && get(colPath(hid, 'settlements', sid)).data.from == request.auth.uid))
+          && linked(hid, request.resource.data.auditSeq, 'settlement_' + request.resource.data.status, sid);
+        allow update, delete: if false;
+      }
+
+      // ----- house rules adopted by an approved vote (one per vote) -----
+      match /houseRules/{rid} {
+        allow read: if isActive(hid);
+        allow create: if isActive(hid)
+          && request.resource.data.keys().hasOnly(['text', 'voteId', 'at', 'auditSeq'])
+          && rid == request.resource.data.voteId && request.resource.data.at == request.time
+          && passedVote(hid, rid, 'house_rule')
+          && get(votePath(hid, rid)).data.payload.get('text', '') == request.resource.data.text
+          && linked(hid, request.resource.data.auditSeq, 'rule_adopted', rid);
+        allow update, delete: if false;
+      }
+
+      // ----- tasks (not financial: no audit entry) -----
+      match /tasks/{tid} {
+        allow read: if isActive(hid);
+        allow create: if isActive(hid) && validId(tid)
+          && request.resource.data.keys().hasOnly(['title', 'assignee', 'due', 'status', 'createdBy', 'createdAt'])
+          && request.resource.data.keys().hasAll(['title', 'assignee', 'status', 'createdBy', 'createdAt'])
+          && request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 100
+          && get(hhPath(hid)).data.activeUids.hasAny([request.resource.data.assignee])
+          && (!('due' in request.resource.data) || (request.resource.data.due is string && request.resource.data.due.matches('^\\d{4}-\\d{2}-\\d{2}$')))
+          && request.resource.data.status == 'open' && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time;
+        allow update: if isActive(hid) && (
+          ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneBy', 'doneAt'])
+            && resource.data.status == 'open' && request.resource.data.status == 'done'
+            && request.resource.data.doneBy == request.auth.uid && request.resource.data.doneAt == request.time )
+          || ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignee'])
+            && get(hhPath(hid)).data.activeUids.hasAny([request.resource.data.assignee]) ));
+        allow delete: if isActive(hid) && resource.data.createdBy == request.auth.uid;
+      }
+
+      // ----- chat: create-only; images are separate docs (<= 900 KB); video = https link only -----
+      match /messages/{mid} {
+        allow read: if isActive(hid);
+        allow create: if isActive(hid) && validId(mid)
+          && request.resource.data.keys().hasOnly(['author', 'kind', 'text', 'url', 'at'])
+          && request.resource.data.keys().hasAll(['author', 'kind', 'text', 'at'])
+          && request.resource.data.author == request.auth.uid && request.resource.data.at == request.time
+          && request.resource.data.kind in ['text', 'update', 'image', 'link']
+          && request.resource.data.text is string && request.resource.data.text.size() <= 1000
+          && (request.resource.data.kind in ['text', 'update'] ? request.resource.data.text.size() >= 1 : true)
+          && (request.resource.data.kind == 'link'
+              ? (request.resource.data.get('url', '') is string && request.resource.data.get('url', '').matches('^https://[^\\s]{4,500}$'))
+              : !('url' in request.resource.data))
+          && (request.resource.data.kind != 'image' || existsAfter(/databases/$(database)/documents/households/$(hid)/messages/$(mid)/img/0));
+        allow update, delete: if false;
+        match /img/{i} {
+          allow read: if isActive(hid);
+          allow create: if isActive(hid) && i == '0' && request.resource.data.keys().hasOnly(['data', 'mime'])
+            && request.resource.data.data is bytes && request.resource.data.data.size() > 0 && request.resource.data.data.size() <= 921600
+            && request.resource.data.mime in ['image/jpeg', 'image/webp']
+            && !exists(colPath(hid, 'messages', mid)) && existsAfter(colPath(hid, 'messages', mid))
+            && getAfter(colPath(hid, 'messages', mid)).data.kind == 'image';
+          allow update, delete: if false;
+        }
+      }
     }
 
-    // Everything else (votes, settlements, tasks, chat, ...) is denied until its milestone.
+    // Everything else is denied.
     match /{document=**} { allow read, write: if false; }
   }
 }

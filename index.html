@@ -74,8 +74,38 @@ const T = {
   e_created:'Gasto añadido', a_household_created:'Hogar creado', a_member_joined:'Miembro se unió', a_member_left:'Miembro salió', a_invite_created:'Invitación creada', a_invite_revoked:'Invitación revocada', a_expense_created:'Gasto añadido',
   errGeneric:'Algo salió mal', errDenied:'No permitido (las reglas de seguridad lo rechazaron).', former:'Exmiembro', active:'activo', left:'salió', proofOf:'Comprobante', viewProof:'Ver comprobante', members8:'Máximo 8 miembros.',
   pending:'En la próxima versión: votaciones, objeciones, reversiones, liquidaciones, tareas, chat, compras, mantenimiento, calendario, reglas de la casa.', loading:'Cargando...', refresh:'Actualizar' } };
+
 let lang = 'en';
 const t = k => T[lang][k] ?? T.en[k] ?? k;
+Object.assign(T.en, {
+ more:'More', votes:'Votes', tasks:'Tasks', chat:'Chat', money:'Money', rules:'House rules', menuTitle:'More', back:'Back',
+ newProposal:'New proposal', pType:'Type', p_house_rule:'House rule', p_threshold:'Large-expense threshold', p_currency_change:'Change currency', p_large_expense:'Approve a large expense', p_reverse_expense:'Reverse expense', p_reverse_settlement:'Reverse payment', p_objection:'Objection to expense',
+ ruleText:'Rule text', thresholdVal:'Threshold amount (0 = off)', newCurrency:'New currency', amountLbl:'Amount', openVote:'Open vote', votingOpen:'Open until', closing:'Deadline passed: result is recorded the next time someone opens the app', passed:'Passed', failed:'Did not pass', quorumNo:'no quorum',
+ yes:'Yes', no:'No', abstain:'Abstain', yourVote:'Your vote', changeVote:'Change vote (once)', recused:'You are recused from this vote', notEligible:'You are not on the eligible list', tallyLine:'Yes {y} · No {n} · Abstain {a} · eligible {e}', voidedWd:'Voided (objection withdrawn)', noVotes:'No votes yet.',
+ rulesNote:'Rules, thresholds and currency change only through a passed vote (48 h, abstentions are neither yes nor no, quorum 50% for 3+ members, both must agree when 2).', noRules:'No house rules yet.',
+ object:'Object', objReason:'Reason (10 to 500 characters)', fileObj:'File objection', withdraw:'Withdraw', withdrawReason:'Reason for withdrawing (10 to 500)', objections:'Objections', objOpen:'open', objWithdrawn:'withdrawn', objUpheld:'upheld', objRejected:'rejected', startObjVote:'Start vote on objection', disputed:'Disputed', reversedTag:'Reversed',
+ requestReversal:'Request reversal', reversalReason:'Reason for reversal (10 to 500)', reasonShort:'Reason must be 10 to 500 characters.', needLargeVote:'This amount is above the household threshold. Get a "large expense" vote passed for exactly this amount first (Votes tab).',
+ recordPayment:'Record payment', payTo:'Pay to', pending:'Pending', confirm:'Confirm', reject:'Reject', cancel:'Cancel', confirmed:'Confirmed', cancelled:'Cancelled', rejected:'Rejected', settlements:'Settlements', ledger:'Ledger', noLedger:'Nothing yet.', paid:'paid', waitingPayee:'Waiting for the payee to confirm', balancesHere:'Balances (confirmed records only)',
+ addTask:'Add task', taskTitle:'Task', assignee:'Assigned to', due:'Due date (optional)', done:'Done', markDone:'Mark done', reassign:'Reassign', del:'Delete', overdue:'overdue', dueSoon:'due soon', noTasks:'No tasks.', remind:'Reminders (shown inside the app; no push notifications)', remTask:'Task due', remVote:'Vote waiting for you', remSettle:'Payment waiting for your confirmation', noRem:'Nothing needs attention.',
+ send:'Send', msgKind:'Kind', k_text:'Message', k_update:'Update', k_link:'Video link', k_image:'Image', linkUrl:'https:// link', badLink:'Only https:// links are allowed.', noMsgs:'No messages yet.', showImage:'Show image', msgHint:'Videos are links only; nothing is uploaded.', imgOnly:'Choose an image.',
+ deleteAcct:'Delete my account', blocked:'Cannot delete yet. Settle first:', bal:'non-zero balance', pendS:'a pending payment', openV:'an open vote involving you', openO:'an open objection involving you', deleteConfirm:'Anonymize your profile and delete your login? Financial records stay under your internal ID only.', deleted:'Account deleted.', recent:'Recent login needed: log in again, then retry.',
+ formerTitle:'You left this household', formerNote:'You see only records that involve you. Balances stay and can still be settled.', startOther:'Start or join another household', openFormer:'Open former household', largeOn:'Large-expense threshold', off:'off', currencyNow:'Currency',
+ a_vote_opened:'Vote opened', a_vote_closed:'Vote closed', a_objection_filed:'Objection filed', a_objection_withdrawn:'Objection withdrawn', a_expense_reversed:'Expense reversed', a_settlement_recorded:'Payment recorded', a_settlement_confirmed:'Payment confirmed', a_settlement_cancelled:'Payment cancelled', a_settlement_rejected:'Payment rejected', a_settlement_reversed:'Payment reversed', a_rule_adopted:'House rule adopted', a_setting_changed:'Setting changed', amountAbove:'Amount' });
+Object.assign(T.es, {
+ more:'Más', votes:'Votos', tasks:'Tareas', chat:'Chat', money:'Dinero', rules:'Reglas de la casa', menuTitle:'Más', back:'Atrás',
+ newProposal:'Nueva propuesta', pType:'Tipo', p_house_rule:'Regla de la casa', p_threshold:'Umbral de gasto grande', p_currency_change:'Cambiar moneda', p_large_expense:'Aprobar un gasto grande', p_reverse_expense:'Revertir gasto', p_reverse_settlement:'Revertir pago', p_objection:'Objeción a un gasto',
+ ruleText:'Texto de la regla', thresholdVal:'Importe del umbral (0 = desactivado)', newCurrency:'Nueva moneda', amountLbl:'Importe', openVote:'Abrir votación', votingOpen:'Abierta hasta', closing:'Plazo cumplido: el resultado se registra la próxima vez que alguien abra la app', passed:'Aprobada', failed:'No aprobada', quorumNo:'sin quórum',
+ yes:'Sí', no:'No', abstain:'Abstención', yourVote:'Tu voto', changeVote:'Cambiar voto (una vez)', recused:'Estás recusado en esta votación', notEligible:'No estás en la lista de votantes', tallyLine:'Sí {y} · No {n} · Abst. {a} · votantes {e}', voidedWd:'Anulada (objeción retirada)', noVotes:'Aún no hay votaciones.',
+ rulesNote:'Las reglas, umbrales y el cambio de moneda solo cambian con una votación aprobada (48 h, las abstenciones no cuentan como sí ni no, quórum del 50% con 3 o más miembros, ambos deben aceptar si son 2).', noRules:'Aún no hay reglas.',
+ object:'Objetar', objReason:'Motivo (10 a 500 caracteres)', fileObj:'Presentar objeción', withdraw:'Retirar', withdrawReason:'Motivo para retirar (10 a 500)', objections:'Objeciones', objOpen:'abierta', objWithdrawn:'retirada', objUpheld:'aceptada', objRejected:'rechazada', startObjVote:'Iniciar votación sobre la objeción', disputed:'En disputa', reversedTag:'Revertido',
+ requestReversal:'Solicitar reversión', reversalReason:'Motivo de la reversión (10 a 500)', reasonShort:'El motivo debe tener de 10 a 500 caracteres.', needLargeVote:'Este importe supera el umbral del hogar. Primero aprueba una votación de "gasto grande" para este importe exacto (pestaña Votos).',
+ recordPayment:'Registrar pago', payTo:'Pagar a', pending:'Pendiente', confirm:'Confirmar', reject:'Rechazar', cancel:'Cancelar', confirmed:'Confirmado', cancelled:'Cancelado', rejected:'Rechazado', settlements:'Pagos', ledger:'Libro', noLedger:'Aún nada.', paid:'pagó', waitingPayee:'Esperando la confirmación de quien recibe', balancesHere:'Saldos (solo registros confirmados)',
+ addTask:'Añadir tarea', taskTitle:'Tarea', assignee:'Asignada a', due:'Fecha límite (opcional)', done:'Hecha', markDone:'Marcar hecha', reassign:'Reasignar', del:'Borrar', overdue:'vencida', dueSoon:'próxima', noTasks:'No hay tareas.', remind:'Recordatorios (dentro de la app; sin notificaciones push)', remTask:'Tarea pendiente', remVote:'Votación esperando tu voto', remSettle:'Pago esperando tu confirmación', noRem:'Nada requiere atención.',
+ send:'Enviar', msgKind:'Tipo', k_text:'Mensaje', k_update:'Aviso', k_link:'Enlace de vídeo', k_image:'Imagen', linkUrl:'Enlace https://', badLink:'Solo se permiten enlaces https://.', noMsgs:'Aún no hay mensajes.', showImage:'Mostrar imagen', msgHint:'Los vídeos son solo enlaces; no se sube nada.', imgOnly:'Elige una imagen.',
+ deleteAcct:'Eliminar mi cuenta', blocked:'Aún no se puede eliminar. Salda primero:', bal:'saldo distinto de cero', pendS:'un pago pendiente', openV:'una votación abierta que te involucra', openO:'una objeción abierta que te involucra', deleteConfirm:'¿Anonimizar tu perfil y eliminar tu acceso? Los registros financieros quedan solo con tu ID interno.', deleted:'Cuenta eliminada.', recent:'Se requiere un inicio de sesión reciente: vuelve a entrar y reintenta.',
+ formerTitle:'Saliste de este hogar', formerNote:'Solo ves los registros que te involucran. Los saldos se mantienen y aún se pueden saldar.', startOther:'Empezar o unirse a otro hogar', openFormer:'Abrir hogar anterior', largeOn:'Umbral de gasto grande', off:'desactivado', currencyNow:'Moneda',
+ a_vote_opened:'Votación abierta', a_vote_closed:'Votación cerrada', a_objection_filed:'Objeción presentada', a_objection_withdrawn:'Objeción retirada', a_expense_reversed:'Gasto revertido', a_settlement_recorded:'Pago registrado', a_settlement_confirmed:'Pago confirmado', a_settlement_cancelled:'Pago cancelado', a_settlement_rejected:'Pago rechazado', a_settlement_reversed:'Pago revertido', a_rule_adopted:'Regla adoptada', a_setting_changed:'Ajuste cambiado', amountAbove:'Importe' });
+
 
 // ---------- SHA-256 (sync) ----------
 const K256 = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
@@ -135,6 +165,21 @@ async function compressImage(file) { // JPEG, target ~350 KB, hard cap 900 KB, k
   if (best.length > MAX_IMAGE_BYTES) throw new MoneyError('image_too_large'); return best;
 }
 
+// ---------- voting, ledger and reminder logic (pure) ----------
+const VOTE_MS = 48 * 3600 * 1000, RECUSAL_TYPES = ['reverse_expense', 'objection'];
+const msOf = x => x == null ? 0 : typeof x.toMillis === 'function' ? x.toMillis() : x.seconds != null ? x.seconds * 1000 : Number(x);
+// v1.1 voting: abstentions are neither yes nor no; <=2 eligible need everyone to vote yes; 3+ need quorum >= 50% of eligible and yes > no.
+function tallyResult(v) { const n = v.eligible.length, cast = v.yes + v.no + v.abstain, quorumMet = n <= 2 ? cast === n : cast * 2 >= n; return { yes: v.yes, no: v.no, abstain: v.abstain, eligibleCount: n, quorumMet, passed: n <= 2 ? v.yes === n : (quorumMet && v.yes > v.no) }; }
+function ledgerNet(L) {
+  const net = {}, add = (u, x) => { net[u] = (net[u] || 0) + x; }, rev = new Set(L.reversals.map(r => r.targetId));
+  for (const e of L.expenses) { add(e.payerUid, e.amount); e.uids.forEach((u, i) => add(u, -e.parts[i])); if (rev.has(e.id)) { add(e.payerUid, -e.amount); e.uids.forEach((u, i) => add(u, e.parts[i])); } }
+  for (const s of L.settlements) if (L.res[s.id]?.status === 'confirmed') { add(s.from, s.amount); add(s.to, -s.amount); if (rev.has(s.id)) { add(s.from, -s.amount); add(s.to, s.amount); } }
+  return net;
+}
+const safeUrl = u => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : null; } catch { return null; } };
+const reasonOk = r => typeof r === 'string' && r.trim().length >= 10 && r.trim().length <= 500;
+function dueState(due, nowMs) { if (!due) return ''; const d = Date.parse(due + 'T23:59:59'); return d < nowMs ? 'overdue' : d - nowMs < 2 * 86400000 ? 'dueSoon' : ''; }
+
 // ---------- backend: real Firebase adapter (the UI only talks to this interface) ----------
 async function realBackend() {
   const base = `https://www.gstatic.com/firebasejs/${FB_VERSION}/`;
@@ -183,99 +228,257 @@ async function realBackend() {
         b.set(D(`households/${hid}/expenses/${eid}`), { ...exp, createdBy: uidNow(), createdAt: ts(), auditSeq: seq, proofId: 'p_' + eid });
         b.set(D(`households/${hid}/proofs/p_${eid}`), { expenseId: eid, ...proof, amount: exp.amount, imageCount: images.length, createdBy: uidNow() });
         images.forEach((im, i) => b.set(D(`households/${hid}/proofs/p_${eid}/images/${i}`), { data: F.Bytes.fromUint8Array(im), mime: 'image/jpeg' }));
+        if (exp.voteId) b.set(D(`households/${hid}/voteUses/${exp.voteId}`), { expenseId: eid });
         addAudit(b, hid, seq, prev, 'expense_created', eid);
       });
     },
     async listExpenses(hid) { return toList(await F.getDocs(F.collection(db, `households/${hid}/expenses`))).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)); },
-    async getProof(hid, eid) { const s = await F.getDoc(D(`households/${hid}/proofs/p_${eid}`)); return s.exists() ? s.data() : null; },
     async getImage(hid, eid, i) { const s = await F.getDoc(D(`households/${hid}/proofs/p_${eid}/images/${i}`)); return s.exists() ? s.data().data.toUint8Array() : null; },
+    // ----- ledger (active members read everything; former members read only records that involve them) -----
+    async loadLedger(hid, uid, former) {
+      const C = c => F.collection(db, `households/${hid}/${c}`), q = (c, f, op, v) => F.getDocs(F.query(C(c), F.where(f, op, v)));
+      let expenses, reversals, settlements; const res = {};
+      if (!former) {
+        [expenses, reversals, settlements] = (await Promise.all(['expenses', 'reversals', 'settlements'].map(c => F.getDocs(C(c))))).map(toList);
+        toList(await F.getDocs(C('settleResolutions'))).forEach(r => { res[r.id] = r; });
+      } else {
+        const uniq = a => [...new Map(a.map(x => [x.id, x])).values()];
+        expenses = uniq((await Promise.all([q('expenses', 'uids', 'array-contains', uid), q('expenses', 'payerUid', '==', uid)])).flatMap(toList));
+        settlements = uniq((await Promise.all([q('settlements', 'from', '==', uid), q('settlements', 'to', '==', uid)])).flatMap(toList));
+        reversals = uniq((await Promise.all([q('reversals', 'uids', 'array-contains', uid), q('reversals', 'payerUid', '==', uid), q('reversals', 'from', '==', uid), q('reversals', 'to', '==', uid)])).flatMap(toList));
+        await Promise.all(settlements.map(async s => { const r = await F.getDoc(D(`households/${hid}/settleResolutions/${s.id}`)); if (r.exists()) res[s.id] = { id: s.id, ...r.data() }; }));
+      }
+      expenses.sort((a, b) => msOf(b.createdAt) - msOf(a.createdAt)); settlements.sort((a, b) => msOf(b.createdAt) - msOf(a.createdAt));
+      return { expenses, reversals, settlements, res };
+    },
+    async getProof(hid, eid) { const s = await F.getDoc(D(`households/${hid}/proofs/p_${eid}`)); return s.exists() ? s.data() : null; },
+    // ----- votes -----
+    async listVotes(hid) {
+      const vs = toList(await F.getDocs(F.collection(db, `households/${hid}/votes`)));
+      await Promise.all(vs.map(async v => { v.ballots = toList(await F.getDocs(F.collection(db, `households/${hid}/votes/${v.id}/ballots`))); const r = await F.getDoc(D(`households/${hid}/votes/${v.id}/result/final`)); v.result = r.exists() ? r.data() : null; }));
+      return vs.sort((a, b) => msOf(b.openedAt) - msOf(a.openedAt));
+    },
+    async openVote(hid, { type, subject = '', subjectOwner = '', payload = {}, eligible }) {
+      const vid = rid(20); await audited(hid, (b, seq, prev) => { b.set(D(`households/${hid}/votes/${vid}`), { type, subject, subjectOwner, payload, eligible, yes: 0, no: 0, abstain: 0, proposedBy: uidNow(), openedAt: ts(), auditSeq: seq }); addAudit(b, hid, seq, prev, 'vote_opened', vid); }); return vid;
+    },
+    async castBallot(hid, vid, choice, prevChoice) {
+      const u = uidNow(), n = prevChoice ? 2 : 1, b = F.writeBatch(db);
+      b.set(D(`households/${hid}/votes/${vid}/ballots/${u}_${n}`), prevChoice ? { voter: u, choice, n, prevChoice, at: ts() } : { voter: u, choice, n, at: ts() });
+      const upd = { [choice]: F.increment(1) }; if (prevChoice) upd[prevChoice] = F.increment(-1);
+      b.update(D(`households/${hid}/votes/${vid}`), upd); await b.commit();
+    },
+    async closeVote(hid, vid) {
+      const v = (await F.getDoc(D(`households/${hid}/votes/${vid}`))).data(), r = tallyResult(v);
+      await audited(hid, (b, seq, prev) => { b.set(D(`households/${hid}/votes/${vid}/result/final`), { ...r, closedBy: uidNow(), at: ts(), auditSeq: seq }); if (v.type === 'objection') b.set(D(`households/${hid}/objDecisions/${v.subject}`), { voteId: vid, upheld: r.passed, at: ts() }); addAudit(b, hid, seq, prev, 'vote_closed', vid); });
+    },
+    async createReversal(hid, kind, target, voteId) {
+      const base = { kind, targetId: target.id, voteId, createdBy: uidNow() }, data = kind === 'expense' ? { ...base, payerUid: target.payerUid, amount: target.amount, uids: target.uids, parts: target.parts } : { ...base, from: target.from, to: target.to, amount: target.amount };
+      await audited(hid, (b, seq, prev) => { b.set(D(`households/${hid}/reversals/rev_${target.id}`), { ...data, createdAt: ts(), auditSeq: seq }); addAudit(b, hid, seq, prev, kind === 'expense' ? 'expense_reversed' : 'settlement_reversed', target.id); });
+    },
+    async adoptRule(hid, vid, text) { await audited(hid, (b, seq, prev) => { b.set(D(`households/${hid}/houseRules/${vid}`), { text, voteId: vid, at: ts(), auditSeq: seq }); addAudit(b, hid, seq, prev, 'rule_adopted', vid); }); },
+    async applySetting(hid, vid, field, value) { await audited(hid, (b, seq, prev) => { b.update(D(`households/${hid}`), { [field]: value, settingVoteId: vid, auditSeq: seq }); addAudit(b, hid, seq, prev, 'setting_changed', vid); }); },
+    async listRules(hid) { return toList(await F.getDocs(F.collection(db, `households/${hid}/houseRules`))).sort((a, b) => msOf(a.at) - msOf(b.at)); },
+    // ----- objections -----
+    async listObjections(hid) {
+      const [o, w, d] = (await Promise.all(['objections', 'objWithdrawals', 'objDecisions'].map(c => F.getDocs(F.collection(db, `households/${hid}/${c}`))))).map(toList);
+      return { list: o.sort((a, b) => msOf(a.at) - msOf(b.at)), withdrawals: Object.fromEntries(w.map(x => [x.id, x])), decisions: Object.fromEntries(d.map(x => [x.id, x])) };
+    },
+    async fileObjection(hid, expense, reason) { const oid = rid(20); await audited(hid, (b, seq, prev) => { b.set(D(`households/${hid}/objections/${oid}`), { expenseId: expense.id, objector: uidNow(), expenseOwner: expense.createdBy, reason, at: ts(), auditSeq: seq }); addAudit(b, hid, seq, prev, 'objection_filed', oid); }); return oid; },
+    async withdrawObjection(hid, oid, reason) { await audited(hid, (b, seq, prev) => { b.set(D(`households/${hid}/objWithdrawals/${oid}`), { objector: uidNow(), reason, at: ts(), auditSeq: seq }); addAudit(b, hid, seq, prev, 'objection_withdrawn', oid); }); },
+    // ----- settlements -----
+    async recordSettlement(hid, to, amount, currency) { const sid = rid(20); await audited(hid, (b, seq, prev) => { b.set(D(`households/${hid}/settlements/${sid}`), { from: uidNow(), to, amount, currency, createdBy: uidNow(), createdAt: ts(), auditSeq: seq }); addAudit(b, hid, seq, prev, 'settlement_recorded', sid); }); return sid; },
+    async resolveSettlement(hid, sid, status) { await audited(hid, (b, seq, prev) => { b.set(D(`households/${hid}/settleResolutions/${sid}`), { status, by: uidNow(), at: ts(), auditSeq: seq }); addAudit(b, hid, seq, prev, 'settlement_' + status, sid); }); },
+    // ----- tasks -----
+    async listTasks(hid) { return toList(await F.getDocs(F.collection(db, `households/${hid}/tasks`))).sort((a, b) => msOf(b.createdAt) - msOf(a.createdAt)); },
+    async addTask(hid, task) { await F.setDoc(D(`households/${hid}/tasks/${rid(20)}`), { ...task, status: 'open', createdBy: uidNow(), createdAt: ts() }); },
+    async completeTask(hid, id) { await F.updateDoc(D(`households/${hid}/tasks/${id}`), { status: 'done', doneBy: uidNow(), doneAt: ts() }); },
+    async reassignTask(hid, id, assignee) { await F.updateDoc(D(`households/${hid}/tasks/${id}`), { assignee }); },
+    async deleteTask(hid, id) { await F.deleteDoc(D(`households/${hid}/tasks/${id}`)); },
+    // ----- chat -----
+    async listMessages(hid) { const s = await F.getDocs(F.query(F.collection(db, `households/${hid}/messages`), F.orderBy('at', 'desc'), F.limit(50))); return toList(s).reverse(); },
+    async sendMessage(hid, m, image) {
+      const mid = rid(20), b = F.writeBatch(db), data = { author: uidNow(), kind: m.kind, text: m.text, at: ts() }; if (m.kind === 'link') data.url = m.url;
+      b.set(D(`households/${hid}/messages/${mid}`), data); if (image) b.set(D(`households/${hid}/messages/${mid}/img/0`), { data: F.Bytes.fromUint8Array(image), mime: 'image/jpeg' }); await b.commit();
+    },
+    async getChatImage(hid, mid) { const s = await F.getDoc(D(`households/${hid}/messages/${mid}/img/0`)); return s.exists() ? s.data().data.toUint8Array() : null; },
+    // ----- account -----
+    async deleteAccount(hid) {
+      const u = auth.currentUser, uid = u.uid;
+      if (hid) await F.updateDoc(D(`households/${hid}/members/${uid}`), { displayName: 'Former Member' }).catch(() => {});
+      await F.setDoc(D(`users/${uid}`), { uid, name: '', email: null, householdId: null }, { merge: true });
+      try { await Au.deleteUser(u); } catch (e) { if (e.code === 'auth/requires-recent-login') throw e; throw e; }
+    },
     async listAudit(hid) { return toList(await F.getDocs(F.collection(db, `households/${hid}/audit`))).sort((a, b) => a.seq - b.seq); }
   };
 }
 
 // ---------- app state ----------
-const S = { user: null, profile: null, hid: null, hh: null, members: [], expenses: [], audit: [], tab: 'dashboard', screen: 'loading', msg: '', err: '', legacy: false, lastCode: null, authMode: 'login' };
+class AppError extends Error {}
+const S = { user: null, profile: null, hid: null, hh: null, members: [], expenses: [], reversals: [], settlements: [], res: {}, votes: [], objData: { list: [], withdrawals: {}, decisions: {} }, tasks: [], messages: [], rules: [], audit: [],
+  tab: 'dashboard', sub: 'menu', screen: 'loading', msg: '', err: '', legacy: false, former: false, lastCode: null, authMode: 'login' };
 let B = null;
 const $app = document.getElementById('app');
 const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'value') e.value = v; else e.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat()) e.append(c && c.nodeType ? c : document.createTextNode(c ?? '')); return e; };
+const nowMs = () => (window.__RS_NOW__ ? window.__RS_NOW__() : Date.now());
+const activeMembers = () => S.members.filter(m => m.status === 'active');
 const nameOf = uid => { const m = S.members.find(x => x.uid === uid); return !m ? t('former') : m.displayName; };
-const errText = e => e?.code === 'permission-denied' ? t('errDenied') : (e?.code ? `${t('errGeneric')} (${e.code})` : `${t('errGeneric')}${e?.message ? ': ' + e.message : ''}`);
+const errText = e => e instanceof AppError ? t(e.message) : e instanceof MoneyError ? ({ image_too_large: t('imgTooBig'), needMembers: t('needMembers') }[e.message] || t('badAmount')) : e?.code === 'permission-denied' ? t('errDenied') : e?.code === 'auth/requires-recent-login' ? t('recent') : (e?.code ? `${t('errGeneric')} (${e.code})` : `${t('errGeneric')}${e?.message ? ': ' + e.message : ''}`);
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 function setTheme(dark) { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; store.set('rs.theme', dark ? 'dark' : 'light'); }
 function setLang(l) { lang = l === 'es' ? 'es' : 'en'; document.documentElement.lang = lang; store.set('rs.lang', lang); }
-const go = (patch) => { Object.assign(S, patch); render(); };
-const flash = (msg, err = '') => { S.msg = msg; S.err = err; };
+const go = patch => { Object.assign(S, patch); render(); };
+async function guarded(fn, elId) {
+  try { S.err = ''; await fn(); } catch (e) {
+    const m = errText(e), el = elId && document.getElementById(elId);
+    if (el) { el.textContent = m; document.querySelectorAll('button:disabled').forEach(b => { b.disabled = false; }); const sb = document.getElementById('saveexp'); if (sb) sb.textContent = t('save'); } else { S.err = m; render(); }
+  }
+}
+const field = (label, input) => [h('label', {}, label), input];
+const errBox = id => h('div', { id, class: 'err', role: 'alert' });
+const needReason = r => { if (!reasonOk(r)) throw new AppError('reasonShort'); return r.trim(); };
 
-// ---------- flows ----------
+// ---------- loading and lazy maintenance (no scheduler on Spark: closing and effects are done by whoever opens the app) ----------
+async function fetchAll() {
+  const hid = S.hid, me = S.user.uid;
+  const [hh, members, led] = await Promise.all([B.getHousehold(hid), B.listMembers(hid), B.loadLedger(hid, me, S.former)]);
+  S.hh = hh; S.members = members; Object.assign(S, { expenses: led.expenses, reversals: led.reversals, settlements: led.settlements, res: led.res });
+  if (!S.former) [S.votes, S.objData, S.tasks, S.messages, S.rules, S.audit] = await Promise.all([B.listVotes(hid), B.listObjections(hid), B.listTasks(hid), B.listMessages(hid), B.listRules(hid), B.listAudit(hid)]);
+}
+async function maintain() {
+  const hid = S.hid; let changed = false; const attempt = async fn => { try { await fn(); changed = true; } catch { /* retried at the next refresh */ } };
+  for (const v of S.votes) if (!v.result && nowMs() >= msOf(v.openedAt) + VOTE_MS && !(v.type === 'objection' && S.objData.withdrawals[v.subject])) await attempt(() => B.closeVote(hid, v.id));
+  if (changed) { S.votes = await B.listVotes(hid); S.objData = await B.listObjections(hid); }
+  const rev = new Set(S.reversals.map(r => r.targetId));
+  for (const v of S.votes) {
+    if (!v.result?.passed) continue;
+    if (v.type === 'reverse_expense' && !rev.has(v.subject)) { const e = S.expenses.find(x => x.id === v.subject); if (e) await attempt(() => B.createReversal(hid, 'expense', e, v.id)); }
+    if (v.type === 'reverse_settlement' && !rev.has(v.subject)) { const s = S.settlements.find(x => x.id === v.subject); if (s) await attempt(() => B.createReversal(hid, 'settlement', s, v.id)); }
+    if (v.type === 'house_rule' && !S.rules.some(r => r.id === v.id)) await attempt(() => B.adoptRule(hid, v.id, v.payload.text));
+  }
+  const latest = ty => S.votes.find(v => v.type === ty && v.result?.passed); // votes are newest first
+  const th = latest('threshold'); if (th && (S.hh.largeThreshold || 0) !== th.payload.value) await attempt(() => B.applySetting(hid, th.id, 'largeThreshold', th.payload.value));
+  const cu = latest('currency_change'); if (cu && S.hh.currency !== cu.payload.value) await attempt(() => B.applySetting(hid, cu.id, 'currency', cu.payload.value));
+  return changed;
+}
+async function refreshData() { await fetchAll(); if (!S.former && await maintain()) await fetchAll(); }
 async function loadHousehold() {
-  S.legacy = false; S.hh = null; S.members = [];
+  S.legacy = false; S.former = false; S.hh = null; S.members = [];
   S.profile = await B.getProfile(S.user.uid).catch(() => null); S.hid = S.profile?.householdId || null;
   if (!S.hid) return go({ screen: 'onboard' });
   let hh = null; try { hh = await B.getHousehold(S.hid); } catch { hh = null; }
-  if (!hh || !Array.isArray(hh.activeUids) || !hh.activeUids.includes(S.user.uid)) { S.legacy = true; S.hid = null; return go({ screen: 'onboard' }); }
-  S.hh = hh; await refreshData(); go({ screen: 'main' });
+  if (!hh || !Array.isArray(hh.activeUids)) { S.legacy = true; S.hid = null; return go({ screen: 'onboard' }); }
+  S.hh = hh; S.former = !hh.activeUids.includes(S.user.uid);
+  await refreshData(); go({ screen: S.former ? 'former' : 'main' });
 }
-async function refreshData() { const hid = S.hid; [S.hh, S.members, S.expenses, S.audit] = await Promise.all([B.getHousehold(hid), B.listMembers(hid), B.listExpenses(hid), B.listAudit(hid)]); }
-function formErr(msg) { const el = document.getElementById('experr'), b = document.getElementById('saveexp'); if (b) { b.disabled = false; b.textContent = t('save'); } if (el) { el.textContent = msg; return true; } S.err = msg; render(); return false; }
-async function guarded(fn) { try { S.err = ''; await fn(); } catch (e) { const m = e instanceof MoneyError ? ({ image_too_large: t('imgTooBig'), needMembers: t('needMembers') }[e.message] || t('badAmount')) : errText(e); if (S.screen === 'main' && S.tab === 'expenses' && document.getElementById('experr')) formErr(m); else { S.err = m; render(); } } }
+async function reload() { await refreshData(); render(); }
+async function startVote(type, subject, subjectOwner, payload) {
+  const act = activeMembers().map(m => m.uid), recuse = RECUSAL_TYPES.includes(type), eligible = recuse && act.includes(subjectOwner) ? act.filter(u => u !== subjectOwner) : act;
+  if (!eligible.length) throw new AppError('errGeneric');
+  await B.openVote(S.hid, { type, subject, subjectOwner: recuse ? subjectOwner : '', payload, eligible }); await reload();
+}
+const expenseById = id => S.expenses.find(e => e.id === id);
+const objStatus = o => S.objData.withdrawals[o.id] ? 'withdrawn' : S.objData.decisions[o.id] ? (S.objData.decisions[o.id].upheld ? 'upheld' : 'rejected') : 'open';
+const myBallots = v => v.ballots.filter(b => b.voter === S.user.uid).sort((a, b) => a.n - b.n);
+const voteIsOpen = v => !v.result && nowMs() < msOf(v.openedAt) + VOTE_MS;
+function voteLabel(v) {
+  const p = v.payload || {}, cur = S.hh.currency;
+  switch (v.type) {
+    case 'house_rule': return `${t('p_house_rule')}: ${p.text}`;
+    case 'threshold': return `${t('p_threshold')}: ${p.value ? fmt(p.value, cur) : t('off')}`;
+    case 'currency_change': return `${t('p_currency_change')}: ${p.value}`;
+    case 'large_expense': return `${t('p_large_expense')}: ${p.description} (${fmt(p.amount, cur)})`;
+    case 'reverse_expense': return `${t('p_reverse_expense')}: ${expenseById(v.subject)?.description ?? ''}`;
+    case 'reverse_settlement': { const s = S.settlements.find(x => x.id === v.subject); return `${t('p_reverse_settlement')}: ${s ? `${nameOf(s.from)} → ${nameOf(s.to)} ${fmt(s.amount, cur)}` : ''}`; }
+    case 'objection': { const o = S.objData.list.find(x => x.id === v.subject); return `${t('p_objection')}: ${expenseById(o?.expenseId)?.description ?? ''}`; }
+    default: return v.type;
+  }
+}
 
 // ---------- views ----------
+function topBar() { return h('div', { class: 'row between' }, h('h1', {}, t('app')), h('div', { class: 'row' }, h('button', { class: 'ghost', onclick: () => { setLang(lang === 'en' ? 'es' : 'en'); render(); } }, t('lang')), h('button', { class: 'ghost', 'aria-label': t('theme'), onclick: () => setTheme(document.documentElement.dataset.theme !== 'dark') }, '◐'))); }
 function authView() {
   const signup = S.authMode === 'signup';
   const f = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const d = new FormData(f), em = d.get('email').trim(), pw = d.get('password'); if (signup) await B.signUp(em, pw, d.get('name').trim() || em.split('@')[0]); else await B.signIn(em, pw); }); } },
     h('h2', {}, signup ? t('signup') : t('login')),
-    signup && [h('label', { for: 'nm' }, t('name')), h('input', { id: 'nm', name: 'name', autocomplete: 'name', required: true, maxlength: 40 })],
-    h('label', { for: 'em' }, t('email')), h('input', { id: 'em', name: 'email', type: 'email', autocomplete: 'email', required: true }),
-    h('label', { for: 'pw' }, t('password')), h('input', { id: 'pw', name: 'password', type: 'password', autocomplete: signup ? 'new-password' : 'current-password', required: true, minlength: 8 }),
+    signup && field(t('name'), h('input', { id: 'nm', name: 'name', autocomplete: 'name', required: true, maxlength: 40 })),
+    field(t('email'), h('input', { id: 'em', name: 'email', type: 'email', autocomplete: 'email', required: true })),
+    field(t('password'), h('input', { id: 'pw', name: 'password', type: 'password', autocomplete: signup ? 'new-password' : 'current-password', required: true, minlength: 8 })),
     S.err && h('div', { class: 'err', role: 'alert' }, S.err),
     h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { type: 'submit' }, signup ? t('signup') : t('login')), h('button', { type: 'button', class: 'ghost', onclick: () => guarded(() => B.google()) }, t('google'))),
     h('p', {}, h('button', { type: 'button', class: 'ghost', onclick: () => go({ authMode: signup ? 'login' : 'signup', err: '' }) }, signup ? t('login') : t('signup'))));
   return [topBar(), f];
 }
-function topBar() { return h('div', { class: 'row between' }, h('h1', {}, t('app')), h('div', { class: 'row' }, h('button', { class: 'ghost', onclick: () => { setLang(lang === 'en' ? 'es' : 'en'); render(); } }, t('lang')), h('button', { class: 'ghost', 'aria-label': t('theme'), onclick: () => { setTheme(document.documentElement.dataset.theme !== 'dark'); } }, '◐'))); }
 function verifyView() {
   return [topBar(), h('div', { class: 'card' }, h('h2', {}, t('verifyTitle')), h('p', {}, t('verifyBody'), ' ', h('b', {}, S.user.email)), S.err && h('div', { class: 'err' }, S.err), S.msg && h('div', { class: 'okmsg' }, S.msg),
-    h('div', { class: 'row' }, h('button', { onclick: () => guarded(async () => { S.user = await B.reloadUser(); if (S.user.emailVerified || !S.user.password) { await loadHousehold(); } else render(); }) }, t('verifyBtn')),
-      h('button', { class: 'ghost', onclick: () => guarded(async () => { await B.sendVerify(); flash('✓'); render(); }) }, t('resend')), h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout'))))];
+    h('div', { class: 'row' }, h('button', { onclick: () => guarded(async () => { S.user = await B.reloadUser(); if (S.user.emailVerified || !S.user.password) await loadHousehold(); else render(); }) }, t('verifyBtn')),
+      h('button', { class: 'ghost', onclick: () => guarded(async () => { await B.sendVerify(); S.msg = '✓'; render(); }) }, t('resend')), h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout'))))];
 }
 function onboardView() {
-  const myName = S.user.displayName || S.user.email.split('@')[0];
-  const cf = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const d = new FormData(cf), hid = rid(20); await B.createHousehold({ hid, name: d.get('name').trim(), currency: d.get('currency'), displayName: d.get('me').trim() }); await B.setProfile(S.user.uid, { name: myName, email: S.user.email, householdId: hid, lang }); await loadHousehold(); }); } },
-    h('h2', {}, t('createHh')), h('label', {}, t('hhName')), h('input', { name: 'name', required: true, maxlength: 60 }), h('label', {}, t('name')), h('input', { name: 'me', required: true, maxlength: 40, value: myName }),
-    h('label', {}, t('currency')), h('select', { name: 'currency' }, CURRENCIES.map(c => h('option', { value: c }, c))), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('create'))));
-  const jf = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const d = new FormData(jf), hid = await B.joinHousehold(d.get('code').trim(), d.get('me').trim()); await B.setProfile(S.user.uid, { name: myName, email: S.user.email, householdId: hid, lang }); await loadHousehold(); }); } },
-    h('h2', {}, t('joinHh')), h('label', {}, t('code')), h('input', { name: 'code', required: true, autocomplete: 'off', maxlength: 40 }), h('label', {}, t('name')), h('input', { name: 'me', required: true, maxlength: 40, value: myName }), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('join'))));
-  return [topBar(), h('h1', {}, t('start')), S.legacy && h('div', { class: 'card warn' }, t('legacy')), S.err && h('div', { class: 'err', role: 'alert' }, S.err), cf, jf, h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout'))];
+  const myName = S.user.displayName || S.user.email.split('@')[0], formerHids = S.profile?.formerHids || [];
+  const setHome = async hid => { await B.setProfile(S.user.uid, { name: myName, email: S.user.email, householdId: hid, lang, formerHids: S.profile?.formerHids || [] }); await loadHousehold(); };
+  const cf = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const d = new FormData(cf), hid = rid(20); await B.createHousehold({ hid, name: d.get('name').trim(), currency: d.get('currency'), displayName: d.get('me').trim() }); await setHome(hid); }); } },
+    h('h2', {}, t('createHh')), field(t('hhName'), h('input', { name: 'name', required: true, maxlength: 60 })), field(t('name'), h('input', { name: 'me', required: true, maxlength: 40, value: myName })),
+    field(t('currency'), h('select', { name: 'currency' }, CURRENCIES.map(c => h('option', { value: c }, c)))), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('create'))));
+  const jf = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const d = new FormData(jf), hid = await B.joinHousehold(d.get('code').trim(), d.get('me').trim()); await setHome(hid); }); } },
+    h('h2', {}, t('joinHh')), field(t('code'), h('input', { name: 'code', required: true, autocomplete: 'off', maxlength: 40 })), field(t('name'), h('input', { name: 'me', required: true, maxlength: 40, value: myName })), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('join'))));
+  return [topBar(), h('h1', {}, t('start')), S.legacy && h('div', { class: 'card warn' }, t('legacy')), S.err && h('div', { class: 'err', role: 'alert' }, S.err), cf, jf,
+    formerHids.map(fh => h('button', { class: 'ghost', style: 'margin:4px', onclick: () => guarded(() => setHome(fh)) }, `${t('openFormer')} ${fh.slice(0, 6)}…`)), h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout'))];
 }
 function mainView() {
-  const tabs = [['dashboard', t('dashboard')], ['expenses', t('expenses')], ['members', t('members')], ['history', t('history')], ['settings', t('settings')]];
-  const body = { dashboard: dashboardView, expenses: expensesView, members: membersView, history: historyView, settings: settingsView }[S.tab]();
+  const tabs = [['dashboard', 'dashboard'], ['expenses', 'expenses'], ['votes', 'votes'], ['tasks', 'tasks'], ['chat', 'chat'], ['more', 'more']];
+  const body = { dashboard: dashboardView, expenses: expensesView, votes: votesView, tasks: tasksView, chat: chatView, more: moreView }[S.tab]();
   return [h('div', { class: 'row between' }, h('h1', {}, S.hh.name), h('span', { class: 'pill' }, S.hh.currency)), S.err && h('div', { class: 'err', role: 'alert' }, S.err), S.msg && h('div', { class: 'okmsg' }, S.msg), body,
-    h('nav', {}, tabs.map(([k, l]) => h('button', { 'aria-current': S.tab === k ? 'page' : null, onclick: () => go({ tab: k, err: '', msg: '' }) }, l)))];
+    h('nav', {}, tabs.map(([k, l]) => h('button', { 'aria-current': S.tab === k ? 'page' : null, onclick: () => go({ tab: k, sub: 'menu', err: '', msg: '' }) }, t(l))))];
+}
+function remindersView() {
+  const me = S.user.uid, items = [];
+  for (const k of S.tasks) if (k.status === 'open' && k.assignee === me) { const d = dueState(k.due, nowMs()); if (d) items.push(`${t('remTask')}: ${k.title} (${t(d)})`); }
+  for (const v of S.votes) if (voteIsOpen(v) && v.eligible.includes(me) && !myBallots(v).length) items.push(`${t('remVote')}: ${voteLabel(v)}`);
+  for (const s of S.settlements) if (s.to === me && !S.res[s.id]) items.push(`${t('remSettle')}: ${nameOf(s.from)} ${fmt(s.amount, S.hh.currency)}`);
+  return h('div', { class: 'card' }, h('h2', {}, t('remind')), items.length ? items.map(x => h('div', {}, x)) : h('div', { class: 'muted' }, t('noRem')));
 }
 function dashboardView() {
-  const uids = S.members.filter(m => m.status === 'active').map(m => m.uid), net = balances(S.expenses, [...new Set([...uids, ...S.members.map(m => m.uid)])]), cur = S.hh.currency, tr = suggestTransfers(net);
-  return h('div', {}, h('div', { class: 'card' }, h('h2', {}, t('balances')), h('p', { class: 'muted' }, t('owesNote')),
-    Object.entries(net).map(([u, v]) => h('div', { class: 'row between' }, h('span', {}, nameOf(u) + (u === S.user.uid ? ` (${t('youAre')})` : '')), h('b', { class: v > 0 ? 'pos' : v < 0 ? 'neg' : '' }, fmt(v, cur))))),
-    h('div', { class: 'card' }, h('h2', {}, t('suggested')), h('p', { class: 'muted' }, t('suggestedNote')), tr.length ? tr.map(x => h('div', {}, `${nameOf(x.from)} ${t('pays')} ${nameOf(x.to)}: `, h('b', {}, fmt(x.amount, cur)))) : h('div', {}, t('allEven'))),
-    h('div', { class: 'card muted' }, t('pending')));
+  const net = ledgerNet(S), cur = S.hh.currency; for (const m of activeMembers()) net[m.uid] ??= 0;
+  const tr = suggestTransfers(net), me = S.user.uid;
+  return h('div', {}, remindersView(), h('div', { class: 'card' }, h('h2', {}, t('balances')), h('p', { class: 'muted' }, `${t('owesNote')} ${t('balancesHere')}`),
+    Object.entries(net).map(([u, v]) => h('div', { class: 'row between' }, h('span', {}, nameOf(u) + (u === me ? ` (${t('youAre')})` : '')), h('b', { class: v > 0 ? 'pos' : v < 0 ? 'neg' : '' }, fmt(v, cur))))),
+    h('div', { class: 'card' }, h('h2', {}, t('suggested')), tr.length ? tr.map(x => h('div', { class: 'row between' }, h('span', {}, `${nameOf(x.from)} ${t('pays')} ${nameOf(x.to)}: `, h('b', {}, fmt(x.amount, cur))),
+      x.from === me && h('button', { class: 'ghost', onclick: () => guarded(async () => { await B.recordSettlement(S.hid, x.to, x.amount, cur); S.msg = t('waitingPayee'); await reload(); }) }, t('recordPayment')))) : h('div', {}, t('allEven'))),
+    h('div', { class: 'card muted' }, `${t('largeOn')}: ${S.hh.largeThreshold ? fmt(S.hh.largeThreshold, cur) : t('off')} · ${t('currencyNow')}: ${cur}`));
 }
 function expensesView() {
-  const cur = S.hh.currency, active = S.members.filter(m => m.status === 'active');
-  const f = h('form', { class: 'card', id: 'expform', onsubmit: ev => { ev.preventDefault(); guarded(() => submitExpense(f)); } },
-    h('h2', {}, t('addExpense')), h('label', {}, t('desc')), h('input', { name: 'desc', required: true, maxlength: 120 }),
-    h('label', {}, `${t('amount')} (${cur})`), h('input', { name: 'amount', inputmode: 'decimal', required: true, autocomplete: 'off' }),
-    h('label', {}, t('paidBy')), h('select', { name: 'payer' }, active.map(m => h('option', { value: m.uid, selected: m.uid === S.user.uid }, m.displayName))),
-    h('label', {}, t('split')), h('select', { name: 'mode', onchange: ev => { f.querySelectorAll('.cust').forEach(e => e.hidden = ev.target.value !== 'custom'); } }, h('option', { value: 'equal' }, t('equal')), h('option', { value: 'custom' }, t('custom'))),
+  const cur = S.hh.currency, active = activeMembers(), rev = new Set(S.reversals.map(r => r.targetId));
+  const f = h('form', { class: 'card', id: 'expform', onsubmit: ev => { ev.preventDefault(); guarded(() => submitExpense(f), 'experr'); } },
+    h('h2', {}, t('addExpense')), field(t('desc'), h('input', { name: 'desc', required: true, maxlength: 120 })), field(`${t('amount')} (${cur})`, h('input', { name: 'amount', inputmode: 'decimal', required: true, autocomplete: 'off' })),
+    field(t('paidBy'), h('select', { name: 'payer' }, active.map(m => h('option', { value: m.uid, selected: m.uid === S.user.uid }, m.displayName)))),
+    field(t('split'), h('select', { name: 'mode', onchange: ev => { f.querySelectorAll('.cust').forEach(e => { e.hidden = ev.target.value !== 'custom'; }); } }, h('option', { value: 'equal' }, t('equal')), h('option', { value: 'custom' }, t('custom')))),
     h('label', {}, t('among')), active.map(m => h('div', { class: 'row' }, h('label', { class: 'grow', style: 'margin:4px 0;color:inherit' }, h('input', { type: 'checkbox', name: 'u_' + m.uid, checked: true }), m.displayName), h('input', { class: 'cust', name: 'c_' + m.uid, hidden: true, inputmode: 'decimal', placeholder: '0.00', style: 'width:110px', autocomplete: 'off' }))),
-    h('h3', {}, t('proof')), h('label', {}, t('proofKind')), h('select', { name: 'kind' }, h('option', { value: 'stamped_receipt' }, t('k_stamped')), h('option', { value: 'official_receipt' }, t('k_official')), h('option', { value: 'electronic_payment' }, t('k_electronic'))),
-    h('label', {}, t('store')), h('input', { name: 'store', required: true, maxlength: 80 }), h('label', {}, t('date')), h('input', { name: 'pdate', type: 'date', required: true, value: new Date().toISOString().slice(0, 10) }),
-    h('label', {}, t('img1')), h('input', { name: 'img0', type: 'file', accept: 'image/*', capture: 'environment' }), h('label', {}, t('img2')), h('input', { name: 'img1', type: 'file', accept: 'image/*' }),
-    h('div', { id: 'experr', class: 'err', role: 'alert' }), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit', id: 'saveexp' }, t('save'))));
-  const list = S.expenses.length ? S.expenses.map(e => h('div', { class: 'card' }, h('div', { class: 'row between' }, h('b', {}, e.description), h('b', {}, fmt(e.amount, e.currency))),
-    h('div', { class: 'muted' }, `${t('paidBy')}: ${nameOf(e.payerUid)}`), h('div', { class: 'muted' }, e.uids.map((u, i) => `${nameOf(u)} ${fmt(e.parts[i], e.currency)}`).join(' · ')),
-    h('button', { class: 'ghost', onclick: ev => showProof(e, ev.target) }, t('viewProof')), h('div', { class: 'proofbox' }))) : [h('p', { class: 'muted' }, t('noExpenses'))];
+    h('h3', {}, t('proof')), field(t('proofKind'), h('select', { name: 'kind' }, h('option', { value: 'stamped_receipt' }, t('k_stamped')), h('option', { value: 'official_receipt' }, t('k_official')), h('option', { value: 'electronic_payment' }, t('k_electronic')))),
+    field(t('store'), h('input', { name: 'store', required: true, maxlength: 80 })), field(t('date'), h('input', { name: 'pdate', type: 'date', required: true, value: new Date().toISOString().slice(0, 10) })),
+    field(t('img1'), h('input', { name: 'img0', type: 'file', accept: 'image/*', capture: 'environment' })), field(t('img2'), h('input', { name: 'img1', type: 'file', accept: 'image/*' })),
+    errBox('experr'), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit', id: 'saveexp' }, t('save'))));
+  const list = S.expenses.length ? S.expenses.map(e => expenseCard(e, rev)) : [h('p', { class: 'muted' }, t('noExpenses'))];
   return h('div', {}, f, ...list);
+}
+function expenseCard(e, rev) {
+  const me = S.user.uid, objs = S.objData.list.filter(o => o.expenseId === e.id), open = objs.some(o => objStatus(o) === 'open'), reversed = rev.has(e.id);
+  const revVote = S.votes.find(v => v.type === 'reverse_expense' && v.subject === e.id && voteIsOpen(v));
+  const objForm = h('form', { onsubmit: ev => { ev.preventDefault(); guarded(async () => { await B.fileObjection(S.hid, e, needReason(new FormData(objForm).get('reason'))); await reload(); }, 'oe_' + e.id); } },
+    h('label', {}, t('objReason')), h('textarea', { name: 'reason', rows: 2, maxlength: 500 }), errBox('oe_' + e.id), h('button', { type: 'submit' }, t('fileObj')));
+  const revForm = h('form', { onsubmit: ev => { ev.preventDefault(); guarded(async () => { await startVote('reverse_expense', e.id, e.createdBy, { reason: needReason(new FormData(revForm).get('reason')) }); }, 're_' + e.id); } },
+    h('label', {}, t('reversalReason')), h('textarea', { name: 'reason', rows: 2, maxlength: 500 }), errBox('re_' + e.id), h('button', { type: 'submit' }, t('requestReversal')));
+  return h('div', { class: 'card', id: 'exp_' + e.id }, h('div', { class: 'row between' }, h('b', {}, e.description), h('b', {}, fmt(e.amount, e.currency))),
+    h('div', { class: 'row' }, reversed && h('span', { class: 'pill' }, t('reversedTag')), open && h('span', { class: 'pill' }, t('disputed'))),
+    h('div', { class: 'muted' }, `${t('paidBy')}: ${nameOf(e.payerUid)}`), h('div', { class: 'muted' }, e.uids.map((u, i) => `${nameOf(u)} ${fmt(e.parts[i], e.currency)}`).join(' · ')),
+    h('button', { class: 'ghost', onclick: ev => showProof(e, ev.target) }, t('viewProof')), h('div', { class: 'proofbox' }),
+    objs.map(o => { const st = objStatus(o), ov = S.votes.find(v => v.type === 'objection' && v.subject === o.id), wd = S.objData.withdrawals[o.id];
+      const wf = h('form', { onsubmit: ev => { ev.preventDefault(); guarded(async () => { await B.withdrawObjection(S.hid, o.id, needReason(new FormData(wf).get('reason'))); await reload(); }, 'we_' + o.id); } }, h('label', {}, t('withdrawReason')), h('input', { name: 'reason', maxlength: 500 }), errBox('we_' + o.id), h('button', { type: 'submit' }, t('withdraw')));
+      const stLabel = { open: 'objOpen', withdrawn: 'objWithdrawn', upheld: 'objUpheld', rejected: 'objRejected' }[st];
+      return h('div', { class: 'card' }, h('div', { class: 'muted' }, `${t('objections')}: ${nameOf(o.objector)} · ${t(stLabel)}`), h('div', {}, o.reason),
+        wd && h('div', { class: 'muted' }, `${t('withdraw')}: ${wd.reason}`),
+        st === 'open' && !ov && h('button', { class: 'ghost', onclick: () => guarded(() => startVote('objection', o.id, o.expenseOwner, {})) }, t('startObjVote')),
+        st === 'open' && o.objector === me && h('details', {}, h('summary', {}, t('withdraw')), wf)); }),
+    !reversed && h('details', {}, h('summary', {}, t('object')), objForm), !reversed && !revVote && h('details', {}, h('summary', {}, t('requestReversal')), revForm));
 }
 async function showProof(e, btn) {
   const box = btn.parentElement.querySelector('.proofbox'); box.replaceChildren(); btn.disabled = true;
@@ -284,42 +487,141 @@ async function showProof(e, btn) {
   catch (er) { S.err = errText(er); render(); } finally { btn.disabled = false; }
 }
 async function submitExpense(f) {
-  const d = new FormData(f), cur = S.hh.currency, amount = parseMinor(d.get('amount')), active = S.members.filter(m => m.status === 'active');
+  const d = new FormData(f), cur = S.hh.currency, amount = parseMinor(d.get('amount')), active = activeMembers();
   const uids = active.map(m => m.uid).filter(u => d.get('u_' + u)); if (!uids.length) throw new MoneyError('needMembers');
   const eid = rid(20); let parts;
   if (d.get('mode') === 'equal') { const s = splitEqual(amount, uids, eid); parts = uids.map(u => s[u]); }
-  else { parts = uids.map(u => { const v = String(d.get('c_' + u) || '').trim(); return v ? parseMinor(v) : 0; }); if (parts.reduce((a, b) => a + b, 0) !== amount) return formErr(t('sharesSum')); }
-  const files = [d.get('img0'), d.get('img1')].filter(x => x && x.size > 0); if (!files.length) return formErr(t('needProof'));
+  else { parts = uids.map(u => { const v = String(d.get('c_' + u) || '').trim(); return v ? parseMinor(v) : 0; }); if (parts.reduce((a, b) => a + b, 0) !== amount) throw new AppError('sharesSum'); }
+  const files = [d.get('img0'), d.get('img1')].filter(x => x && x.size > 0); if (!files.length) throw new AppError('needProof');
+  let voteId; const th = S.hh.largeThreshold || 0;
+  if (th > 0 && amount > th) { const used = new Set(S.expenses.map(e => e.voteId).filter(Boolean)); const v = S.votes.find(x => x.type === 'large_expense' && x.result?.passed && x.payload.amount === amount && !used.has(x.id)); if (!v) throw new AppError('needLargeVote'); voteId = v.id; }
   document.getElementById('saveexp').textContent = t('saving'); document.getElementById('saveexp').disabled = true;
   const images = []; for (const x of files) images.push(await compressImage(x));
-  const chk = checkImages(images); if (!chk.ok) return formErr(t('imgTooBig'));
-  const exp = { payerUid: d.get('payer'), amount, uids, parts, splitType: d.get('mode') === 'equal' ? 'equal' : 'custom', currency: cur, description: d.get('desc').trim() };
+  if (!checkImages(images).ok) throw new AppError('imgTooBig');
+  const exp = { payerUid: d.get('payer'), amount, uids, parts, splitType: d.get('mode') === 'equal' ? 'equal' : 'custom', currency: cur, description: d.get('desc').trim() }; if (voteId) exp.voteId = voteId;
   await B.addExpense(S.hid, eid, exp, { kind: d.get('kind'), store: d.get('store').trim(), purchaseDate: d.get('pdate') }, images);
-  await refreshData(); S.msg = t('e_created'); S.err = ''; render();
+  S.msg = t('e_created'); await reload();
+}
+function votesView() {
+  const me = S.user.uid, cur = S.hh.currency;
+  const f = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => {
+      const d = new FormData(f), ty = d.get('ptype');
+      if (ty === 'house_rule') { const x = d.get('rtext').trim(); if (!x || x.length > 500) throw new AppError('errGeneric'); await startVote('house_rule', '', '', { text: x }); }
+      else if (ty === 'threshold') { const raw = String(d.get('tval')).trim(); await startVote('threshold', '', '', { value: raw === '0' || raw === '' ? 0 : parseMinor(raw) }); }
+      else if (ty === 'currency_change') { if (d.get('ncur') === cur) throw new AppError('errGeneric'); await startVote('currency_change', '', '', { value: d.get('ncur') }); }
+      else if (ty === 'large_expense') { await startVote('large_expense', '', '', { amount: parseMinor(d.get('lamt')), description: d.get('ldesc').trim().slice(0, 120) || '-' }); } }, 'pe'); } },
+    h('h2', {}, t('newProposal')), h('p', { class: 'muted' }, t('rulesNote')),
+    field(t('pType'), h('select', { name: 'ptype', onchange: ev => { f.querySelectorAll('[data-for]').forEach(e => { e.hidden = e.dataset.for !== ev.target.value; }); } }, ['house_rule', 'threshold', 'currency_change', 'large_expense'].map(k => h('option', { value: k }, t('p_' + k))))),
+    h('div', { 'data-for': 'house_rule' }, field(t('ruleText'), h('textarea', { name: 'rtext', rows: 3, maxlength: 500 }))),
+    h('div', { 'data-for': 'threshold', hidden: true }, field(t('thresholdVal'), h('input', { name: 'tval', inputmode: 'decimal', autocomplete: 'off' }))),
+    h('div', { 'data-for': 'currency_change', hidden: true }, field(t('newCurrency'), h('select', { name: 'ncur' }, CURRENCIES.map(c => h('option', { value: c }, c))))),
+    h('div', { 'data-for': 'large_expense', hidden: true }, field(t('desc'), h('input', { name: 'ldesc', maxlength: 120 })), field(t('amountLbl'), h('input', { name: 'lamt', inputmode: 'decimal', autocomplete: 'off' }))),
+    errBox('pe'), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('openVote'))));
+  return h('div', {}, f, S.votes.length ? S.votes.map(voteCard) : h('p', { class: 'muted' }, t('noVotes')));
+}
+function voteCard(v) {
+  const me = S.user.uid, mine = myBallots(v), cur = mine[mine.length - 1], open = voteIsOpen(v), eligible = v.eligible.includes(me), voided = v.type === 'objection' && S.objData.withdrawals[v.subject] && !v.result;
+  const cast = (choice, prev) => guarded(async () => { await B.castBallot(S.hid, v.id, choice, prev); await reload(); }, 've_' + v.id);
+  const btn = (c, prev) => h('button', { class: c === (cur?.choice) ? '' : 'ghost', disabled: c === prev, onclick: () => cast(c, prev) }, t(c));
+  const status = voided ? t('voidedWd') : v.result ? (v.result.passed ? t('passed') : `${t('failed')}${v.result.quorumMet ? '' : ' (' + t('quorumNo') + ')'}`) : open ? `${t('votingOpen')} ${new Date(msOf(v.openedAt) + VOTE_MS).toLocaleString(lang)}` : t('closing');
+  return h('div', { class: 'card', id: 'vote_' + v.id }, h('b', {}, voteLabel(v)), v.payload?.reason && h('div', { class: 'muted' }, v.payload.reason), h('div', { class: 'muted' }, `${t('tallyLine').replace('{y}', v.yes).replace('{n}', v.no).replace('{a}', v.abstain).replace('{e}', v.eligible.length)}`),
+    h('div', { class: v.result?.passed ? 'okmsg' : 'muted' }, status),
+    !v.eligible.includes(me) && h('div', { class: 'muted' }, RECUSAL_TYPES.includes(v.type) && v.subjectOwner === me ? t('recused') : t('notEligible')),
+    open && !voided && eligible && (!cur ? h('div', { class: 'row' }, ['yes', 'no', 'abstain'].map(c => btn(c, null))) : h('div', {}, h('div', { class: 'muted' }, `${t('yourVote')}: ${t(cur.choice)}`), mine.length === 1 && h('div', { class: 'row' }, h('span', { class: 'muted' }, t('changeVote')), ['yes', 'no', 'abstain'].filter(c => c !== cur.choice).map(c => btn(c, cur.choice))))),
+    errBox('ve_' + v.id));
+}
+function tasksView() {
+  const act = activeMembers(), me = S.user.uid;
+  const f = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const d = new FormData(f), task = { title: d.get('title').trim(), assignee: d.get('assignee') }; if (d.get('due')) task.due = d.get('due'); await B.addTask(S.hid, task); await reload(); }, 'te'); } },
+    h('h2', {}, t('addTask')), field(t('taskTitle'), h('input', { name: 'title', required: true, maxlength: 100 })), field(t('assignee'), h('select', { name: 'assignee' }, act.map(m => h('option', { value: m.uid, selected: m.uid === me }, m.displayName)))),
+    field(t('due'), h('input', { name: 'due', type: 'date' })), errBox('te'), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('addTask'))));
+  const card = k => { const ds = k.status === 'open' ? dueState(k.due, nowMs()) : ''; return h('div', { class: 'card', id: 'task_' + k.id }, h('div', { class: 'row between' }, h('b', {}, k.title), k.status === 'done' ? h('span', { class: 'pill' }, t('done')) : ds && h('span', { class: 'pill' }, t(ds))),
+    h('div', { class: 'muted' }, `${t('assignee')}: ${nameOf(k.assignee)}${k.due ? ' · ' + k.due : ''}`),
+    k.status === 'open' && h('div', { class: 'row' }, h('button', { onclick: () => guarded(async () => { await B.completeTask(S.hid, k.id); await reload(); }) }, t('markDone')),
+      h('select', { 'aria-label': t('reassign'), onchange: ev => guarded(async () => { await B.reassignTask(S.hid, k.id, ev.target.value); await reload(); }) }, act.map(m => h('option', { value: m.uid, selected: m.uid === k.assignee }, m.displayName))),
+      k.createdBy === me && h('button', { class: 'ghost', onclick: () => guarded(async () => { await B.deleteTask(S.hid, k.id); await reload(); }) }, t('del')))); };
+  return h('div', {}, f, S.tasks.length ? S.tasks.map(card) : h('p', { class: 'muted' }, t('noTasks')));
+}
+function chatView() {
+  const f = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => {
+      const d = new FormData(f), kind = d.get('kind'), text = (d.get('text') || '').trim(), m = { kind, text };
+      if (kind === 'link') { const u = safeUrl(String(d.get('url') || '').trim()); if (!u) throw new AppError('badLink'); m.url = u; }
+      let image = null; if (kind === 'image') { const file = d.get('img'); if (!file || !file.size) throw new AppError('imgOnly'); image = await compressImage(file); if (image.length > MAX_IMAGE_BYTES) throw new AppError('imgTooBig'); }
+      if ((kind === 'text' || kind === 'update') && !text) return; await B.sendMessage(S.hid, m, image); await reload(); }, 'ce'); } },
+    field(t('msgKind'), h('select', { name: 'kind', onchange: ev => { f.querySelector('[data-k=link]').hidden = ev.target.value !== 'link'; f.querySelector('[data-k=image]').hidden = ev.target.value !== 'image'; } }, ['text', 'update', 'link', 'image'].map(k => h('option', { value: k }, t('k_' + k))))),
+    h('textarea', { name: 'text', rows: 2, maxlength: 1000, 'aria-label': t('k_text') }), h('div', { 'data-k': 'link', hidden: true }, field(t('linkUrl'), h('input', { name: 'url', type: 'url', maxlength: 500 }))),
+    h('div', { 'data-k': 'image', hidden: true }, h('input', { name: 'img', type: 'file', accept: 'image/*' })), h('p', { class: 'muted' }, t('msgHint')), errBox('ce'), h('button', { type: 'submit' }, t('send')));
+  const msg = m => { const link = m.kind === 'link' ? safeUrl(m.url) : null; return h('div', { class: 'card' + (m.kind === 'update' ? ' warn' : '') }, h('div', { class: 'row between' }, h('b', {}, nameOf(m.author)), m.kind !== 'text' && h('span', { class: 'pill' }, t('k_' + m.kind))), m.text && h('div', {}, m.text),
+    link && h('div', {}, h('a', { href: link, target: '_blank', rel: 'noopener noreferrer nofollow' }, link)),
+    m.kind === 'image' && h('div', {}, h('button', { class: 'ghost', onclick: async ev => { const bytes = await B.getChatImage(S.hid, m.id); if (bytes) ev.target.replaceWith(h('img', { class: 'thumb', alt: '', src: URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })) })); } }, t('showImage')))); };
+  return h('div', {}, S.messages.length ? S.messages.map(msg) : h('p', { class: 'muted' }, t('noMsgs')), f);
+}
+function moreView() {
+  const subs = { menu: moreMenu, members: membersView, money: moneyView, rules: rulesView, history: historyView, settings: settingsView };
+  return S.sub === 'menu' ? moreMenu() : h('div', {}, h('button', { class: 'ghost', onclick: () => go({ sub: 'menu' }) }, '← ' + t('back')), subs[S.sub]());
+}
+function moreMenu() { return h('div', { class: 'card' }, h('h2', {}, t('menuTitle')), ['members', 'money', 'rules', 'history', 'settings'].map(k => h('div', {}, h('button', { class: 'ghost', style: 'width:100%;margin:4px 0;text-align:left', onclick: () => go({ sub: k }) }, t(k))))); }
+function rulesView() {
+  return h('div', {}, h('div', { class: 'card muted' }, t('rulesNote')), S.rules.length ? S.rules.map((r, i) => h('div', { class: 'card' }, `${i + 1}. ${r.text}`)) : h('p', { class: 'muted' }, t('noRules')), h('button', { onclick: () => go({ tab: 'votes' }) }, t('newProposal')));
+}
+function settlementCard(s) {
+  const me = S.user.uid, r = S.res[s.id], cur = S.hh.currency, revd = S.reversals.some(x => x.targetId === s.id), st = r ? r.status : 'pending';
+  const rv = S.votes.find(v => v.type === 'reverse_settlement' && v.subject === s.id && voteIsOpen(v));
+  const revForm = h('form', { onsubmit: ev => { ev.preventDefault(); guarded(async () => { await startVote('reverse_settlement', s.id, '', { reason: needReason(new FormData(revForm).get('reason')) }); }, 'rs_' + s.id); } }, h('label', {}, t('reversalReason')), h('textarea', { name: 'reason', rows: 2, maxlength: 500 }), errBox('rs_' + s.id), h('button', { type: 'submit' }, t('requestReversal')));
+  const act = fn => guarded(async () => { await fn(); await reload(); });
+  return h('div', { class: 'card', id: 'set_' + s.id }, h('div', { class: 'row between' }, h('span', {}, `${nameOf(s.from)} ${t('paid')} ${nameOf(s.to)}`), h('b', {}, fmt(s.amount, cur))), h('div', { class: 'row' }, h('span', { class: 'pill' }, t(st === 'pending' ? 'pending' : st)), revd && h('span', { class: 'pill' }, t('reversedTag'))),
+    st === 'pending' && s.to === me && h('div', { class: 'row' }, h('button', { onclick: () => act(() => B.resolveSettlement(S.hid, s.id, 'confirmed')) }, t('confirm')), h('button', { class: 'ghost', onclick: () => act(() => B.resolveSettlement(S.hid, s.id, 'rejected')) }, t('reject'))),
+    st === 'pending' && s.from === me && h('button', { class: 'ghost', onclick: () => act(() => B.resolveSettlement(S.hid, s.id, 'cancelled')) }, t('cancel')),
+    st === 'confirmed' && !revd && !rv && !S.former && h('details', {}, h('summary', {}, t('requestReversal')), revForm));
+}
+function moneyView() {
+  const cur = S.hh.currency, others = activeMembers().filter(m => m.uid !== S.user.uid), net = ledgerNet(S), rev = new Set(S.reversals.map(r => r.targetId));
+  const f = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const d = new FormData(f); await B.recordSettlement(S.hid, d.get('to'), parseMinor(d.get('amt')), cur); S.msg = t('waitingPayee'); await reload(); }, 'pe2'); } },
+    h('h2', {}, t('recordPayment')), field(t('payTo'), h('select', { name: 'to' }, others.map(m => h('option', { value: m.uid }, m.displayName)))), field(`${t('amount')} (${cur})`, h('input', { name: 'amt', inputmode: 'decimal', required: true, autocomplete: 'off' })), errBox('pe2'), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('recordPayment'))));
+  const entries = [...S.expenses.map(e => ({ at: msOf(e.createdAt), el: h('div', { class: 'row between' }, h('span', {}, `${e.description} · ${nameOf(e.payerUid)}${rev.has(e.id) ? ' (' + t('reversedTag') + ')' : ''}`), h('b', {}, fmt(e.amount, e.currency))) })),
+    ...S.reversals.map(r => ({ at: msOf(r.createdAt), el: h('div', { class: 'row between' }, h('span', {}, `${t('reversedTag')} · ${r.kind === 'expense' ? (expenseById(r.targetId)?.description ?? '') : `${nameOf(r.from)} → ${nameOf(r.to)}`}`), h('b', { class: 'neg' }, '−' + fmt(r.amount, cur))) })),
+    ...S.settlements.map(s => ({ at: msOf(s.createdAt), el: h('div', { class: 'row between' }, h('span', {}, `${nameOf(s.from)} → ${nameOf(s.to)} (${t(S.res[s.id]?.status ?? 'pending')})`), h('b', {}, fmt(s.amount, cur))) }))].sort((a, b) => b.at - a.at);
+  return h('div', {}, h('div', { class: 'card' }, h('h2', {}, t('balances')), Object.entries(net).map(([u, v]) => h('div', { class: 'row between' }, h('span', {}, nameOf(u)), h('b', { class: v > 0 ? 'pos' : v < 0 ? 'neg' : '' }, fmt(v, cur))))),
+    f, h('h3', {}, t('settlements')), S.settlements.length ? S.settlements.map(settlementCard) : h('p', { class: 'muted' }, t('noLedger')),
+    h('div', { class: 'card' }, h('h2', {}, t('ledger')), entries.length ? entries.map(x => x.el) : h('div', { class: 'muted' }, t('noLedger'))));
 }
 function membersView() {
   const free = MAX_MEMBERS - S.hh.activeUids.length, lastKey = 'rs.lastInvite.' + S.hid;
-  const inv = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const n = Math.max(1, Math.min(free, parseInt(new FormData(inv).get('uses'), 10) || 1)); const code = await B.createInvite(S.hid, n); store.set(lastKey, code); S.lastCode = code; await refreshData(); render(); }); } },
+  const inv = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const n = Math.max(1, Math.min(free, parseInt(new FormData(inv).get('uses'), 10) || 1)); const code = await B.createInvite(S.hid, n); store.set(lastKey, code); S.lastCode = code; await reload(); }); } },
     h('h2', {}, t('inviteNew')), h('p', { class: 'muted' }, `${t('inviteInfo')} (${free} ${t('seats')})`),
     free > 0 ? [h('label', {}, t('inviteUses')), h('input', { name: 'uses', type: 'number', min: 1, max: free, value: Math.min(free, 3) }), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('inviteNew')))] : h('p', {}, t('members8')),
     S.lastCode && h('div', {}, h('p', { class: 'mono', id: 'newcode' }, S.lastCode), h('button', { type: 'button', class: 'ghost', onclick: () => { navigator.clipboard?.writeText(S.lastCode); } }, t('copy'))));
-  return h('div', {}, inv, h('div', { class: 'card' }, h('h2', {}, t('members')), S.members.sort((a, b) => (a.status === b.status ? 0 : a.status === 'active' ? -1 : 1)).map(m => h('div', { class: 'row between' }, h('span', {}, m.displayName + (m.uid === S.user.uid ? ` (${t('youAre')})` : '')), h('span', { class: 'pill' }, t(m.status === 'active' ? 'active' : 'left'))))));
+  return h('div', {}, inv, h('div', { class: 'card' }, h('h2', {}, t('members')), [...S.members].sort((a, b) => (a.status === b.status ? 0 : a.status === 'active' ? -1 : 1)).map(m => h('div', { class: 'row between' }, h('span', {}, m.displayName + (m.uid === S.user.uid ? ` (${t('youAre')})` : '')), h('span', { class: 'pill' }, t(m.status === 'active' ? 'active' : 'left'))))));
 }
 function historyView() {
   const v = verifyChain(S.audit), revoked = new Set(S.audit.filter(a => a.type === 'invite_revoked').map(a => a.ref));
   return h('div', {}, h('div', { class: 'card' }, h('p', { class: 'muted' }, t('chain')), v.ok ? h('b', { class: 'pos' }, t('chainOk')) : h('b', { class: 'neg' }, `${t('chainBad')} ${v.at}`)),
-    [...S.audit].reverse().map(a => h('div', { class: 'card' }, h('div', { class: 'row between' }, h('b', {}, t('a_' + a.type)), h('span', { class: 'muted' }, a.at?.toDate ? a.at.toDate().toLocaleString(lang) : '')),
-      h('div', { class: 'muted' }, `#${a.seq} · ${nameOf(a.actor)}`),
-      a.type === 'invite_created' && (revoked.has(a.ref) ? h('span', { class: 'pill' }, t('revoked')) : h('button', { class: 'ghost', onclick: () => guarded(async () => { await B.revokeInvite(S.hid, a.ref); await refreshData(); render(); }) }, t('revoke'))))));
+    [...S.audit].reverse().map(a => h('div', { class: 'card' }, h('div', { class: 'row between' }, h('b', {}, t('a_' + a.type)), h('span', { class: 'muted' }, a.at?.toDate ? a.at.toDate().toLocaleString(lang) : '')), h('div', { class: 'muted' }, `#${a.seq} · ${nameOf(a.actor)}`),
+      a.type === 'invite_created' && (revoked.has(a.ref) ? h('span', { class: 'pill' }, t('revoked')) : h('button', { class: 'ghost', onclick: () => guarded(async () => { await B.revokeInvite(S.hid, a.ref); await reload(); }) }, t('revoke'))))));
+}
+function obligations() {
+  const me = S.user.uid, out = [], net = ledgerNet(S);
+  if ((net[me] || 0) !== 0) out.push(t('bal'));
+  if (S.settlements.some(s => (s.from === me || s.to === me) && !S.res[s.id])) out.push(t('pendS'));
+  if (S.votes.some(v => !v.result && v.eligible.includes(me) && !(v.type === 'objection' && S.objData.withdrawals[v.subject]))) out.push(t('openV'));
+  if (S.objData.list.some(o => o.objector === me && objStatus(o) === 'open')) out.push(t('openO'));
+  return out;
 }
 function settingsView() {
-  const me = S.members.find(m => m.uid === S.user.uid), f = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { await B.renameMe(S.hid, new FormData(f).get('name').trim()); await refreshData(); render(); }); } },
+  const me = S.members.find(m => m.uid === S.user.uid), blockers = obligations();
+  const f = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { await B.renameMe(S.hid, new FormData(f).get('name').trim()); await reload(); }); } },
     h('h2', {}, t('renameMe')), h('input', { name: 'name', required: true, maxlength: 40, value: me?.displayName || '' }), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('saveName'))));
-  return h('div', {}, f, h('div', { class: 'card row' }, h('button', { class: 'ghost', onclick: () => { setLang(lang === 'en' ? 'es' : 'en'); render(); } }, t('lang')), h('button', { class: 'ghost', onclick: () => setTheme(document.documentElement.dataset.theme !== 'dark') }, t('theme')), h('button', { class: 'ghost', onclick: () => guarded(async () => { await refreshData(); render(); }) }, t('refresh'))),
-    h('div', { class: 'card row' }, h('button', { class: 'danger', onclick: () => { if (confirm(t('leaveConfirm'))) guarded(async () => { await B.leave(S.hid); await B.setProfile(S.user.uid, { householdId: null }); S.hid = null; await loadHousehold(); }); } }, t('leave')), h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout'))));
+  return h('div', {}, f, h('div', { class: 'card row' }, h('button', { class: 'ghost', onclick: () => { setLang(lang === 'en' ? 'es' : 'en'); render(); } }, t('lang')), h('button', { class: 'ghost', onclick: () => setTheme(document.documentElement.dataset.theme !== 'dark') }, t('theme')), h('button', { class: 'ghost', onclick: () => guarded(reload) }, t('refresh'))),
+    h('div', { class: 'card row' }, h('button', { class: 'danger', onclick: () => { if (confirm(t('leaveConfirm'))) guarded(async () => { await B.leave(S.hid); await loadHousehold(); }); } }, t('leave')), h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout'))),
+    h('div', { class: 'card', id: 'delbox' }, h('h2', {}, t('deleteAcct')), blockers.length ? h('div', { class: 'err' }, `${t('blocked')} ${blockers.join(', ')}`) : h('button', { class: 'danger', id: 'delbtn', onclick: () => { if (confirm(t('deleteConfirm'))) guarded(async () => { await B.deleteAccount(S.hid); S.msg = t('deleted'); }); } }, t('deleteAcct'))));
+}
+function formerView() {
+  const cur = S.hh.currency;
+  return [topBar(), h('div', { class: 'card warn' }, h('h2', {}, t('formerTitle')), h('p', {}, t('formerNote'))), S.err && h('div', { class: 'err', role: 'alert' }, S.err), S.msg && h('div', { class: 'okmsg' }, S.msg), moneyView(),
+    h('div', { class: 'card row' }, h('button', { onclick: () => guarded(async () => { await B.setProfile(S.user.uid, { householdId: null, formerHids: [...new Set([...(S.profile?.formerHids || []), S.hid])] }); await loadHousehold(); }) }, t('startOther')), h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout')))];
 }
 function render() {
-  const view = { loading: () => [h('p', {}, t('loading'))], auth: authView, verify: verifyView, onboard: onboardView, main: mainView }[S.screen]();
+  const view = { loading: () => [h('p', {}, t('loading'))], auth: authView, verify: verifyView, onboard: onboardView, main: mainView, former: formerView }[S.screen]();
   $app.replaceChildren(...[view].flat().filter(Boolean));
 }
 
@@ -327,11 +629,11 @@ function render() {
 (async function boot() {
   setLang(store.get('rs.lang') || (navigator.language || 'en').slice(0, 2));
   setTheme((store.get('rs.theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark');
-  window.__RS = { parseMinor, splitEqual, balances, suggestTransfers, auditHash, verifyChain, checkImages, estimateDocBytes, sha256Hex, fmt, S }; // read-only helpers for tests
+  window.__RS = { parseMinor, splitEqual, balances, ledgerNet, tallyResult, suggestTransfers, auditHash, verifyChain, checkImages, estimateDocBytes, sha256Hex, fmt, safeUrl, dueState, reload, S }; // read-only helpers for tests
   render();
   try { B = window.__RS_FAKE__ || await realBackend(); } catch (e) { S.err = errText(e); return go({ screen: 'auth' }); }
   B.onAuth(async u => {
-    S.user = u; S.err = ''; S.msg = ''; S.tab = 'dashboard'; S.lastCode = null;
+    S.user = u; S.err = ''; S.msg = ''; S.tab = 'dashboard'; S.sub = 'menu'; S.lastCode = null;
     if (!u) { S.hid = null; S.hh = null; return go({ screen: 'auth' }); }
     if (u.password && !u.emailVerified) return go({ screen: 'verify' });
     try { await loadHousehold(); } catch (e) { S.err = errText(e); go({ screen: 'onboard' }); }
