@@ -167,6 +167,12 @@ test('AUD-06 audit entry alone (no head move) denied; head move alone denied', a
   await seed(env); const db = as(env, 'alice');
   await assertFails(setDoc(doc(db, `households/${HID}/meta/auditHead`), { seq: 2, hash: 'x' }));
 });
+test('AUD-08 any signed-in user can get the audit head but cannot list meta or read audit entries', async () => {
+  await seed(env);
+  await assertSucceeds(getDoc(doc(as(env, 'bob'), `households/${HID}/meta/auditHead`)));
+  await assertFails(getDoc(doc(as(env, 'bob'), `households/${HID}/audit/1`)));
+  await assertFails(getDoc(doc(anon(env), `households/${HID}/meta/auditHead`)));
+});
 test('AUD-07 non-member cannot read audit', async () => {
   const { b } = foundBatch(as(env, 'alice'), 'alice'); await assertSucceeds(b.commit());
   await assertFails(getDoc(doc(as(env, 'mallory'), `households/${HID}/audit/1`)));

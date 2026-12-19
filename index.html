@@ -1,244 +1,342 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#159B79">
-<title>RoomSync - Smart Home</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>RoomSync</title>
 <style>
-:root{--bg:#F3F6FA;--card:#FFFFFF;--text:#17283B;--muted:#718096;--primary:#159B79;--border:#DCE3EA}
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
-.container{width:100%;max-width:430px;background:var(--card);border-radius:22px;padding:30px 24px;box-shadow:0 8px 30px #17283B12}
-.logo{text-align:center;color:var(--primary);font-size:30px;font-weight:bold;margin-bottom:8px}
-.subtitle{text-align:center;color:var(--muted);font-size:14px;margin-bottom:28px}
-.tabs{display:flex;padding:5px;background:var(--bg);border-radius:10px;margin-bottom:25px}
-.tabs button{flex:1;padding:12px;border:0;border-radius:8px;background:transparent;cursor:pointer;font-size:15px}
-.tabs button.active{background:var(--primary);color:white}
-h2{font-size:23px;margin-bottom:9px}
-.description{color:var(--muted);font-size:14px;line-height:1.5;margin-bottom:22px}
-label{display:block;font-size:14px;margin:15px 0 7px}
-input,select{width:100%;padding:13px;border:1px solid var(--border);border-radius:9px;background:white;font-size:15px;outline:none;color:var(--text)}
-input:focus,select:focus{border-color:var(--primary)}
-.btn{width:100%;padding:14px;margin-top:15px;background:var(--primary);color:white;border:0;border-radius:9px;font-size:15px;font-weight:bold;cursor:pointer}
-.btn.secondary{color:var(--primary);background:white;border:1px solid var(--primary)}
-.btn.google{background:#fff;color:#263445;border:1px solid var(--border)}
-.btn:disabled{opacity:.6;cursor:wait}
-.hidden{display:none!important}
-.footer{text-align:center;color:var(--muted);font-size:12px;margin-top:25px}
-.notice{display:none;padding:12px;border-radius:9px;margin:0 0 18px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
-.notice.show{display:block}.notice.error{background:#FEF3F2;color:#B42318;border:1px solid #FECDCA}.notice.success{background:#ECFDF3;color:#067647;border:1px solid #ABEFC6}
-.divider{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;margin:15px 0}
-.divider:before,.divider:after{content:"";height:1px;background:var(--border);flex:1}
-.house-code{font-size:22px;letter-spacing:3px;font-weight:bold;color:var(--primary);text-align:center;background:#EAF7F3;padding:16px;border-radius:10px;margin:15px 0;overflow-wrap:anywhere}
-.small{font-size:12px;color:var(--muted);line-height:1.5;margin-top:10px}
-.topline{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px}
-.topline .logo{font-size:22px;margin:0}.linkbtn{border:0;background:transparent;color:var(--primary);font-weight:bold;padding:8px;cursor:pointer}
-@media(max-width:360px){.container{padding:24px 18px}}
+:root{--bg:#f4f6f9;--fg:#18202b;--card:#fff;--line:#e2e7ee;--accent:#2f6fed;--accent-fg:#fff;--muted:#617085;--danger:#c0362c;--ok:#1d7f4e}
+:root[data-theme=dark]{--bg:#0e1218;--fg:#e8edf3;--card:#171e28;--line:#273140;--accent:#6c9bff;--accent-fg:#0b1220;--muted:#97a4b6;--danger:#ff8178;--ok:#59d39a}
+*{box-sizing:border-box}html,body{margin:0}body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+main{max-width:720px;margin:0 auto;padding:12px}
+h1{font-size:22px;margin:8px 0}h2{font-size:18px;margin:0 0 8px}h3{font-size:16px;margin:12px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>.grow{flex:1;min-width:0}.between{justify-content:space-between}
+label{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit}
+input[type=checkbox]{width:auto;min-height:0;margin-right:8px}
+button{min-height:44px;padding:0 16px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-fg);font:inherit;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}button.danger{background:var(--danger);color:#fff}button:disabled{opacity:.5}
+.muted{color:var(--muted);font-size:14px}.err{color:var(--danger);margin:8px 0}.okmsg{color:var(--ok);margin:8px 0}.pos{color:var(--ok)}.neg{color:var(--danger)}
+.warn{border-color:var(--danger)}.mono{font-family:ui-monospace,monospace;word-break:break-all}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border-radius:0;background:transparent;color:var(--muted);font-size:12px;min-height:56px;font-weight:500}nav button[aria-current=page]{color:var(--accent);font-weight:700}
+.thumb{max-width:100%;border-radius:8px;margin:6px 0;border:1px solid var(--line)}
+.pill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:0 8px;font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
-<div class="container">
-<div class="logo">⌂ RoomSync</div><p class="subtitle">Smart Home. Happy Home.</p>
-<div id="notice" class="notice" role="status" aria-live="polite"></div>
-<div id="tabs" class="tabs">
-<button id="loginTab" class="active" type="button" onclick="showScreen('login')">Log In</button>
-<button id="signupTab" type="button" onclick="showScreen('signup')">Sign Up</button>
-</div>
-<section id="login">
-<h2>Welcome Back!</h2><p class="description">Log in to manage your household.</p>
-<form id="loginForm">
-<label for="loginEmail">Email Address</label><input id="loginEmail" type="email" autocomplete="email" placeholder="Enter your email" required>
-<label for="loginPassword">Password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password" required>
-<button class="btn" type="submit">Log In</button>
-</form>
-<button class="linkbtn" type="button" onclick="resetPassword()">Forgot password?</button>
-<div class="divider">OR</div><button class="btn google" type="button" onclick="googleSignIn()">Continue with Google</button>
-</section>
-<section id="signup" class="hidden">
-<h2>Create Account</h2><p class="description">Join RoomSync and organize your home.</p>
-<form id="signupForm">
-<label for="signupName">Full Name</label><input id="signupName" type="text" autocomplete="name" placeholder="Enter your name" required maxlength="80">
-<label for="signupEmail">Email Address</label><input id="signupEmail" type="email" autocomplete="email" placeholder="Enter your email" required>
-<label for="signupPassword">Password</label><input id="signupPassword" type="password" autocomplete="new-password" placeholder="Create a password (at least 6 characters)" minlength="6" required>
-<button class="btn" type="submit">Create Account</button>
-</form>
-<div class="divider">OR</div><button class="btn google" type="button" onclick="googleSignIn()">Sign up with Google</button>
-</section>
-<section id="choice" class="hidden">
-<h2>Welcome to RoomSync!</h2><p class="description">How would you like to get started?</p>
-<button class="btn" type="button" onclick="showScreen('createHousehold')">Create a New Household</button>
-<button class="btn secondary" type="button" onclick="showScreen('joinHousehold')">Join an Existing Household</button>
-<button class="linkbtn" type="button" onclick="signOutUser()">Log out</button>
-</section>
-<section id="createHousehold" class="hidden">
-<h2>Create Your Household</h2><p class="description">Enter the basic details of your household.</p>
-<form id="createHouseholdForm">
-<label for="houseName">Household Name</label><input id="houseName" type="text" placeholder="Example: Happy Home" maxlength="80" required>
-<label for="country">Country</label><select id="country" required><option value="">Select Country</option><option>United States</option><option>United Kingdom</option><option>Canada</option><option>Australia</option><option>Netherlands</option><option>Other</option></select>
-<label for="city">City</label><input id="city" type="text" placeholder="Enter city" maxlength="80" required>
-<label for="memberCount">Expected Number of Members</label><select id="memberCount" required><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7+">7+</option></select>
-<button class="btn" type="submit">Create Household</button>
-</form><button class="btn secondary" type="button" onclick="showScreen('choice')">Back</button>
-</section>
-<section id="joinHousehold" class="hidden">
-<h2>Join a Household</h2><p class="description">Enter the invitation code shared with you.</p>
-<form id="joinHouseholdForm"><label for="inviteCode">Invitation Code</label><input id="inviteCode" type="text" placeholder="Enter invitation code" maxlength="12" required style="text-transform:uppercase"><button class="btn" type="submit">Join Household</button></form>
-<button class="btn secondary" type="button" onclick="showScreen('choice')">Back</button>
-</section>
-<section id="dashboard" class="hidden">
-<div class="topline"><div class="logo">⌂ RoomSync</div><button class="linkbtn" type="button" onclick="signOutUser()">Log out</button></div>
-<h2 id="greeting">Welcome!</h2><p class="description" id="userEmail"></p>
-<h2 id="dashboardHouseName">Your Household</h2><p class="description" id="dashboardHouseDetails"></p>
-<p class="description">You are a household member. RoomSync is designed for equal member status.</p>
-<div id="inviteDisplay" class="hidden"><label>Household Invitation Code</label><div id="inviteCodeDisplay" class="house-code"></div><button class="btn secondary" type="button" onclick="copyInviteCode()">Copy Invitation Code</button><p class="small">Share this code only with people you want to invite into your household.</p></div>
-</section>
-<p class="footer">© 2026 RoomSync. All rights reserved.</p>
-</div>
+<main id="app" aria-live="polite"></main>
 <script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
-import {getAuth,createUserWithEmailAndPassword,signInWithEmailAndPassword,GoogleAuthProvider,signInWithRedirect,getRedirectResult,onAuthStateChanged,sendPasswordResetEmail,updateProfile,signOut} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
-import {getFirestore,doc,getDoc,collection,writeBatch,serverTimestamp} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+/* ===== RoomSync single-file app. All logic, styles and markup live in this file. ===== */
 
-const firebaseConfig={
- apiKey:"AIzaSyDQFV4We7V6Vx5bHPj2NpSMTXZY6XieiHQ",
- authDomain:"roomiesync-92cad.firebaseapp.com",
- projectId:"roomiesync-92cad",
- storageBucket:"roomiesync-92cad.firebasestorage.app",
- messagingSenderId:"1040410981037",
- appId:"1:1040410981037:web:bc8eccec493b14ed320c24"
-};
-const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
-const googleProvider=new GoogleAuthProvider();
-googleProvider.setCustomParameters({prompt:"select_account"});
-const screens=["login","signup","choice","createHousehold","joinHousehold","dashboard"];
-let currentUser=null,currentInviteCode="";
+// ---------- constants ----------
+const FB_VERSION = '11.10.0';
+const FIREBASE_CONFIG = { // public web config (not a secret); access is controlled by Firestore rules
+  apiKey: 'AIzaSyDQFV4We7V6Vx5bHPj2NpSMTXZY6XieiHQ', authDomain: 'roomiesync-92cad.firebaseapp.com', projectId: 'roomiesync-92cad',
+  storageBucket: 'roomiesync-92cad.firebasestorage.app', messagingSenderId: '1040410981037', appId: '1:1040410981037:web:bc8eccec493b14ed320c24' };
+const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD'];
+const MAX_MEMBERS = 8, MAX_IMAGE_BYTES = 900 * 1024, MAX_IMAGES = 2, MAX_DOC_BYTES = 1048576, INVITE_DAYS = 7;
+const ZERO = '0'.repeat(64);
 
-window.showScreen=(name)=>{
- screens.forEach(id=>document.getElementById(id).classList.add("hidden"));
- document.getElementById(name).classList.remove("hidden");
- const showTabs=["login","signup"].includes(name);
- document.getElementById("tabs").classList.toggle("hidden",!showTabs);
- document.getElementById("loginTab").classList.toggle("active",name==="login");
- document.getElementById("signupTab").classList.toggle("active",name==="signup");
- clearNotice();
-};
-function showNotice(message,type="error"){
- const el=document.getElementById("notice");el.textContent=message;el.className=`notice show ${type}`;
-}
-function clearNotice(){const el=document.getElementById("notice");el.textContent="";el.className="notice";}
-function friendlyError(error){
- const code=error?.code||"";
- const messages={
- "auth/email-already-in-use":"This email is already registered. Please log in.",
- "auth/invalid-email":"Please enter a valid email address.",
- "auth/weak-password":"Your password must contain at least 6 characters.",
- "auth/invalid-credential":"The email or password is incorrect.",
- "auth/user-not-found":"No account was found with this email.",
- "auth/wrong-password":"The email or password is incorrect.",
- "auth/unauthorized-domain":"This website domain is not authorized in Firebase Authentication settings.",
- "permission-denied":"Firebase blocked this action. Firestore Security Rules may not be configured yet.",
- "unavailable":"Connection problem. Check your internet and try again."
- };
- return messages[code]||error?.message||"Something went wrong. Please try again.";
-}
-function setBusy(form,busy){
- const button=form.querySelector('button[type="submit"]');
- if(button){if(!button.dataset.oldText)button.dataset.oldText=button.textContent;button.disabled=busy;button.textContent=busy?"Please wait...":button.dataset.oldText;}
-}
-function makeInviteCode(){
- const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",bytes=new Uint8Array(8);crypto.getRandomValues(bytes);
- return Array.from(bytes,b=>chars[b%chars.length]).join("");
-}
-async function ensureUserProfile(user){
- const ref=doc(db,"users",user.uid),snap=await getDoc(ref);
- if(!snap.exists())await setDoc(ref,{uid:user.uid,name:user.displayName||(user.email?user.email.split("@")[0]:"RoomSync Member"),email:user.email||"",householdId:null,createdAt:serverTimestamp()});
- return (await getDoc(ref)).data();
-}
-async function routeUser(user){
- currentUser=user;
- if(!user){showScreen("login");return;}
- try{
-  const profile=await ensureUserProfile(user);
-  if(profile.householdId){
-   const hs=await getDoc(doc(db,"households",profile.householdId));
-   if(hs.exists()){renderDashboard(user,hs.data());return;}
+// ---------- i18n (English, Spanish) ----------
+const T = {
+ en: { app:'RoomSync', login:'Log in', signup:'Create account', email:'Email', password:'Password', name:'Your name', google:'Continue with Google', logout:'Log out',
+  verifyTitle:'Verify your email', verifyBody:'We sent a link to your email. Open it, then press the button below.', verifyBtn:'I verified my email', resend:'Resend email',
+  start:'Get started', createHh:'Create a household', joinHh:'Join with an invite code', hhName:'Household name', currency:'Currency (cannot be changed later without a vote)', create:'Create', code:'Invite code', join:'Join',
+  legacy:'Your earlier test household uses the old format and cannot be opened by this version. Create or join a new household. Old data is not deleted.',
+  dashboard:'Dashboard', expenses:'Expenses', members:'Members', history:'History', settings:'Settings', balances:'Balances', youAre:'You', owesNote:'Positive = is owed. Negative = owes.',
+  suggested:'Suggested transfers', suggestedNote:'Recording payments (settlements) arrives in a later build; balances do not yet change when you pay someone back.', allEven:'Everyone is even.',
+  pays:'pays', addExpense:'Add expense', desc:'Description', amount:'Amount', paidBy:'Paid by', split:'Split', equal:'Equal', custom:'Custom amounts', among:'Shared among',
+  proof:'Proof of purchase (required)', proofKind:'Type', k_stamped:'Stamped receipt (preferred)', k_official:'Official receipt', k_electronic:'Electronic payment proof', store:'Store', date:'Purchase date',
+  img1:'Photo 1', img2:'Photo 2 (optional)', save:'Save expense', saving:'Saving...', noExpenses:'No expenses yet.', total:'Total', sharesSum:'Custom amounts must add up to the total.',
+  needProof:'Add at least one proof photo.', badAmount:'Enter an amount with at most 2 decimals.', needMembers:'Choose at least one person.', imgTooBig:'This photo cannot be compressed below 900 KB.',
+  inviteNew:'New invite code', inviteUses:'Max uses', inviteInfo:'Valid for 7 days. Any member can create or revoke codes.', copy:'Copy', revoke:'Revoke', revoked:'revoked', copied:'Copied',
+  leave:'Leave household', leaveConfirm:'Leave this household? Your balances stay and remain settleable.', renameMe:'Change my display name', saveName:'Save',
+  chain:'Hash-chain check (done on this device; not proof against the project owner)', chainOk:'Chain consistent', chainBad:'Chain mismatch at entry', theme:'Dark mode', lang:'Español', seats:'seats free',
+  e_created:'Expense added', a_household_created:'Household created', a_member_joined:'Member joined', a_member_left:'Member left', a_invite_created:'Invite created', a_invite_revoked:'Invite revoked', a_expense_created:'Expense added',
+  errGeneric:'Something went wrong', errDenied:'Not allowed (the security rules refused this).', former:'Former Member', active:'active', left:'left', proofOf:'Proof', viewProof:'View proof', members8:'Maximum 8 members.',
+  pending:'Coming in the next build: voting, objections, reversals, settlements, tasks, chat, shopping, maintenance, calendar, house rules.', loading:'Loading...', refresh:'Refresh' },
+ es: { app:'RoomSync', login:'Iniciar sesión', signup:'Crear cuenta', email:'Correo', password:'Contraseña', name:'Tu nombre', google:'Continuar con Google', logout:'Cerrar sesión',
+  verifyTitle:'Verifica tu correo', verifyBody:'Enviamos un enlace a tu correo. Ábrelo y luego pulsa el botón.', verifyBtn:'Ya verifiqué mi correo', resend:'Reenviar correo',
+  start:'Empezar', createHh:'Crear un hogar', joinHh:'Unirse con un código', hhName:'Nombre del hogar', currency:'Moneda (no se puede cambiar después sin votación)', create:'Crear', code:'Código de invitación', join:'Unirse',
+  legacy:'Tu hogar de prueba anterior usa el formato antiguo y esta versión no puede abrirlo. Crea o únete a uno nuevo. Los datos antiguos no se borran.',
+  dashboard:'Panel', expenses:'Gastos', members:'Miembros', history:'Historial', settings:'Ajustes', balances:'Saldos', youAre:'Tú', owesNote:'Positivo = le deben. Negativo = debe.',
+  suggested:'Transferencias sugeridas', suggestedNote:'El registro de pagos (liquidaciones) llegará en una versión posterior; los saldos aún no cambian al devolver dinero.', allEven:'Todos están a mano.',
+  pays:'paga a', addExpense:'Añadir gasto', desc:'Descripción', amount:'Importe', paidBy:'Pagado por', split:'Reparto', equal:'Igual', custom:'Importes personalizados', among:'Compartido entre',
+  proof:'Comprobante de compra (obligatorio)', proofKind:'Tipo', k_stamped:'Factura sellada (preferida)', k_official:'Factura oficial', k_electronic:'Comprobante de pago electrónico', store:'Tienda', date:'Fecha de compra',
+  img1:'Foto 1', img2:'Foto 2 (opcional)', save:'Guardar gasto', saving:'Guardando...', noExpenses:'Aún no hay gastos.', total:'Total', sharesSum:'Los importes personalizados deben sumar el total.',
+  needProof:'Añade al menos una foto del comprobante.', badAmount:'Introduce un importe con un máximo de 2 decimales.', needMembers:'Elige al menos una persona.', imgTooBig:'Esta foto no se puede comprimir por debajo de 900 KB.',
+  inviteNew:'Nuevo código de invitación', inviteUses:'Usos máximos', inviteInfo:'Válido 7 días. Cualquier miembro puede crear o revocar códigos.', copy:'Copiar', revoke:'Revocar', revoked:'revocado', copied:'Copiado',
+  leave:'Salir del hogar', leaveConfirm:'¿Salir de este hogar? Tus saldos se mantienen y siguen siendo liquidables.', renameMe:'Cambiar mi nombre', saveName:'Guardar',
+  chain:'Verificación de la cadena de hashes (en este dispositivo; no es prueba frente al dueño del proyecto)', chainOk:'Cadena consistente', chainBad:'Cadena inconsistente en la entrada', theme:'Modo oscuro', lang:'English', seats:'plazas libres',
+  e_created:'Gasto añadido', a_household_created:'Hogar creado', a_member_joined:'Miembro se unió', a_member_left:'Miembro salió', a_invite_created:'Invitación creada', a_invite_revoked:'Invitación revocada', a_expense_created:'Gasto añadido',
+  errGeneric:'Algo salió mal', errDenied:'No permitido (las reglas de seguridad lo rechazaron).', former:'Exmiembro', active:'activo', left:'salió', proofOf:'Comprobante', viewProof:'Ver comprobante', members8:'Máximo 8 miembros.',
+  pending:'En la próxima versión: votaciones, objeciones, reversiones, liquidaciones, tareas, chat, compras, mantenimiento, calendario, reglas de la casa.', loading:'Cargando...', refresh:'Actualizar' } };
+let lang = 'en';
+const t = k => T[lang][k] ?? T.en[k] ?? k;
+
+// ---------- SHA-256 (sync) ----------
+const K256 = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+function sha256Hex(str) {
+  const bytes = new TextEncoder().encode(str), l = bytes.length, total = ((l + 9 + 63) >> 6) << 6;
+  const buf = new Uint8Array(total); buf.set(bytes); buf[l] = 0x80;
+  const dv = new DataView(buf.buffer); dv.setUint32(total - 8, Math.floor((l * 8) / 4294967296)); dv.setUint32(total - 4, (l * 8) >>> 0);
+  const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]), w = new Uint32Array(64), rotr = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < total; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) { const s0 = rotr(w[i-15],7) ^ rotr(w[i-15],18) ^ (w[i-15] >>> 3), s1 = rotr(w[i-2],17) ^ rotr(w[i-2],19) ^ (w[i-2] >>> 10); w[i] = (w[i-16] + s0 + w[i-7] + s1) >>> 0; }
+    let [a,b,c,d,e,f,g,hh] = H;
+    for (let i = 0; i < 64; i++) { const S1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25), ch = (e & f) ^ (~e & g), t1 = (hh + S1 + ch + K256[i] + w[i]) >>> 0, S0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22), mj = (a & b) ^ (a & c) ^ (b & c), t2 = (S0 + mj) >>> 0; hh = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0; }
+    H[0]+=a;H[1]+=b;H[2]+=c;H[3]+=d;H[4]+=e;H[5]+=f;H[6]+=g;H[7]+=hh;
   }
-  showScreen("choice");
- }catch(error){showScreen("choice");showNotice("Signed in, but your profile could not be loaded: "+friendlyError(error));}
+  return Array.from(H, x => x.toString(16).padStart(8, '0')).join('');
 }
-function renderDashboard(user,house){
- document.getElementById("greeting").textContent=`Welcome, ${user.displayName||user.email||"RoomSync member"}!`;
- document.getElementById("userEmail").textContent=user.email||"";
- document.getElementById("dashboardHouseName").textContent=house.name||"Your Household";
- document.getElementById("dashboardHouseDetails").textContent=[house.city,house.country].filter(Boolean).join(", ");
- currentInviteCode=house.inviteCode||"";
- document.getElementById("inviteCodeDisplay").textContent=currentInviteCode;
- document.getElementById("inviteDisplay").classList.toggle("hidden",!currentInviteCode);
- showScreen("dashboard");
+const auditHash = (prev, seq, actor, type, ref) => sha256Hex(`${prev}|${seq}|${actor}|${type}|${ref}`); // must match firestore.rules
+function verifyChain(entries) { let prev = ZERO; for (const [i, e] of entries.entries()) { if (e.seq !== i + 1 || e.prevHash !== prev || e.hash !== auditHash(prev, e.seq, e.actor, e.type, e.ref)) return { ok: false, at: e.seq }; prev = e.hash; } return { ok: true }; }
+
+// ---------- money (integer minor units; no floating-point money maths) ----------
+class MoneyError extends Error {}
+function parseMinor(input) {
+  const s = String(input).trim().replace(',', '.');
+  if (!/^\d{1,12}(\.\d{1,2})?$/.test(s)) throw new MoneyError('invalid_amount');
+  const [whole, frac = ''] = s.split('.'), minor = Number(whole) * 100 + Number(frac.padEnd(2, '0'));
+  if (!Number.isSafeInteger(minor) || minor <= 0) throw new MoneyError('invalid_amount');
+  return minor;
 }
-document.getElementById("loginForm").addEventListener("submit",async e=>{
- e.preventDefault();clearNotice();setBusy(e.currentTarget,true);
- try{await signInWithEmailAndPassword(auth,document.getElementById("loginEmail").value.trim(),document.getElementById("loginPassword").value);}
- catch(error){showNotice(friendlyError(error));}finally{setBusy(e.currentTarget,false);}
-});
-document.getElementById("signupForm").addEventListener("submit",async e=>{
- e.preventDefault();clearNotice();setBusy(e.currentTarget,true);
- const name=document.getElementById("signupName").value.trim();
- try{
-  const result=await createUserWithEmailAndPassword(auth,document.getElementById("signupEmail").value.trim(),document.getElementById("signupPassword").value);
-  await updateProfile(result.user,{displayName:name});await ensureUserProfile(result.user);showScreen("choice");
- }catch(error){showNotice(friendlyError(error));}finally{setBusy(e.currentTarget,false);}
-});
-window.googleSignIn=async()=>{
- clearNotice();
- try{await signInWithRedirect(auth,googleProvider);}catch(error){showNotice(friendlyError(error));}
-};
-window.resetPassword=async()=>{
- const email=document.getElementById("loginEmail").value.trim();
- if(!email){showNotice("Enter your email address first, then choose Forgot password.");return;}
- try{await sendPasswordResetEmail(auth,email);showNotice("Password reset email sent. Check your inbox.","success");}
- catch(error){showNotice(friendlyError(error));}
-};
-window.signOutUser=async()=>{
- try{await signOut(auth);currentUser=null;showScreen("login");}catch(error){showNotice(friendlyError(error));}
-};
-document.getElementById("createHouseholdForm").addEventListener("submit",async e=>{
- e.preventDefault();clearNotice();setBusy(e.currentTarget,true);
- if(!currentUser){showNotice("Please log in again.");setBusy(e.currentTarget,false);return;}
- const name=document.getElementById("houseName").value.trim(),country=document.getElementById("country").value,city=document.getElementById("city").value.trim(),expectedMembers=document.getElementById("memberCount").value;
- try{
-  const code=makeInviteCode(),houseRef=doc(collection(db,"households")),batch=writeBatch(db);
-  batch.set(houseRef,{name,country,city,expectedMembers,inviteCode:code,createdBy:currentUser.uid,createdAt:serverTimestamp()});
-  batch.set(doc(db,"households",houseRef.id,"members",currentUser.uid),{uid:currentUser.uid,name:currentUser.displayName||"",email:currentUser.email||"",status:"active",inviteCodeUsed:code,joinedAt:serverTimestamp()});
-  batch.set(doc(db,"users",currentUser.uid),{uid:currentUser.uid,name:currentUser.displayName||"",email:currentUser.email||"",householdId:houseRef.id,updatedAt:serverTimestamp()},{merge:true});
-  batch.set(doc(db,"invites",code),{householdId:houseRef.id,createdAt:serverTimestamp()});
-  await batch.commit();renderDashboard(currentUser,{name,country,city,inviteCode:code});showNotice("Your household was created successfully.","success");
- }catch(error){showNotice("Could not create household: "+friendlyError(error));}
- finally{setBusy(e.currentTarget,false);}
-});
-document.getElementById("joinHouseholdForm").addEventListener("submit",async e=>{
- e.preventDefault();clearNotice();setBusy(e.currentTarget,true);
- if(!currentUser){showNotice("Please log in again.");setBusy(e.currentTarget,false);return;}
- const code=document.getElementById("inviteCode").value.trim().toUpperCase();
- try{
-  const inviteSnap=await getDoc(doc(db,"invites",code));
-  if(!inviteSnap.exists()){showNotice("Invitation code not found. Check it and try again.");return;}
-  const householdId=inviteSnap.data().householdId,houseRef=doc(db,"households",householdId),houseSnap=await getDoc(houseRef);
-  if(!houseSnap.exists()){showNotice("This household is no longer available.");return;}
-  const batch=writeBatch(db);
-  batch.set(doc(db,"households",householdId,"members",currentUser.uid),{uid:currentUser.uid,name:currentUser.displayName||"",email:currentUser.email||"",status:"active",inviteCodeUsed:code,joinedAt:serverTimestamp()});
-  batch.set(doc(db,"users",currentUser.uid),{uid:currentUser.uid,name:currentUser.displayName||"",email:currentUser.email||"",householdId,updatedAt:serverTimestamp()},{merge:true});
-  await batch.commit();renderDashboard(currentUser,houseSnap.data());showNotice("You joined the household successfully.","success");
- }catch(error){showNotice("Could not join household: "+friendlyError(error));}
- finally{setBusy(e.currentTarget,false);}
-});
-window.copyInviteCode=async()=>{
- try{await navigator.clipboard.writeText(currentInviteCode);showNotice("Invitation code copied.","success");}
- catch{showNotice("Your invitation code is: "+currentInviteCode,"success");}
-};
-getRedirectResult(auth).catch(error=>showNotice(friendlyError(error)));
-onAuthStateChanged(auth,user=>routeUser(user));
+function fmt(minor, cur) { const a = Math.abs(minor), s = `${Math.floor(a / 100)}.${String(a % 100).padStart(2, '0')}`; try { return (minor < 0 ? '-' : '') + new Intl.NumberFormat(lang, { style: 'currency', currency: cur }).format(Number(s)); } catch { return `${minor < 0 ? '-' : ''}${s} ${cur}`; } }
+function rankedMembers(eid, ids) { return [...ids].sort((a, b) => { const ka = sha256Hex(`${eid}:${a}`), kb = sha256Hex(`${eid}:${b}`); return ka < kb ? -1 : ka > kb ? 1 : a < b ? -1 : 1; }); }
+function splitEqual(total, ids, eid) {
+  if (!Number.isSafeInteger(total) || total <= 0 || ids.length < 1 || ids.length > MAX_MEMBERS || new Set(ids).size !== ids.length) throw new MoneyError('invalid_split');
+  const n = ids.length, base = Math.floor(total / n), r = total - base * n, extra = new Set(rankedMembers(eid, ids).slice(0, r));
+  return Object.fromEntries(ids.map(id => [id, base + (extra.has(id) ? 1 : 0)]));
+}
+function balances(expenses, uids) { const net = Object.fromEntries(uids.map(u => [u, 0])); for (const e of expenses) { net[e.payerUid] = (net[e.payerUid] || 0) + e.amount; e.uids.forEach((u, i) => { net[u] = (net[u] || 0) - e.parts[i]; }); } return net; }
+function suggestTransfers(net) { // greedy; display only
+  const cr = Object.entries(net).filter(([, v]) => v > 0).map(([u, v]) => [u, v]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)), db = Object.entries(net).filter(([, v]) => v < 0).map(([u, v]) => [u, -v]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)), out = [];
+  let i = 0, j = 0; while (i < cr.length && j < db.length) { const m = Math.min(cr[i][1], db[j][1]); out.push({ from: db[j][0], to: cr[i][0], amount: m }); cr[i][1] -= m; db[j][1] -= m; if (!cr[i][1]) i++; if (!db[j][1]) j++; } return out;
+}
+// Firestore stored-size estimate (documented formula) so the app can refuse before saving.
+const u8len = s => new TextEncoder().encode(s).length;
+function valBytes(v) { if (v === null || typeof v === 'boolean') return 1; if (typeof v === 'number' || v instanceof Date) return 8; if (typeof v === 'string') return u8len(v) + 1; if (v instanceof Uint8Array) return v.length; if (Array.isArray(v)) return v.reduce((a, x) => a + valBytes(x), 0); return Object.entries(v).reduce((a, [k, x]) => a + u8len(k) + 1 + valBytes(x), 0); }
+const estimateDocBytes = (path, data) => u8len(path) + 16 + 32 + valBytes(data);
+function checkImages(images) { if (images.length < 1 || images.length > MAX_IMAGES) return { ok: false, reason: 'image_count' }; for (const im of images) { if (im.length > MAX_IMAGE_BYTES) return { ok: false, reason: 'image_too_large' }; if (estimateDocBytes('households/x/proofs/p_x/images/0', { data: im, mime: 'image/jpeg' }) > MAX_DOC_BYTES) return { ok: false, reason: 'doc_too_large' }; } return { ok: true }; }
+const rid = (n = 20) => { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; const r = crypto.getRandomValues(new Uint8Array(n)); return Array.from(r, x => a[x % 62]).join(''); };
+async function compressImage(file) { // JPEG, target ~350 KB, hard cap 900 KB, keeps >= 1000 px for readable text
+  const bmp = await createImageBitmap(file); let maxSide = 1800, q = 0.82, best = null;
+  for (let i = 0; i < 10; i++) {
+    const sc = Math.min(1, maxSide / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(bmp.width * sc)); c.height = Math.max(1, Math.round(bmp.height * sc));
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q)); best = new Uint8Array(await blob.arrayBuffer());
+    if (best.length <= 350 * 1024) break;
+    if (q > 0.55) q -= 0.09; else maxSide = Math.max(1000, Math.round(maxSide * 0.85));
+  }
+  if (best.length > MAX_IMAGE_BYTES) throw new MoneyError('image_too_large'); return best;
+}
+
+// ---------- backend: real Firebase adapter (the UI only talks to this interface) ----------
+async function realBackend() {
+  const base = `https://www.gstatic.com/firebasejs/${FB_VERSION}/`;
+  const [A, Au, F] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
+  const app = A.initializeApp(FIREBASE_CONFIG), auth = Au.getAuth(app), db = F.getFirestore(app);
+  const D = p => F.doc(db, p), ts = () => F.serverTimestamp(), uidNow = () => auth.currentUser.uid;
+  const userOf = u => u && { uid: u.uid, email: u.email, displayName: u.displayName || '', emailVerified: u.emailVerified, password: u.providerData.some(p => p.providerId === 'password') };
+  async function nextAudit(hid) { const s = await F.getDoc(D(`households/${hid}/meta/auditHead`)); const d = s.exists() ? s.data() : { seq: 0, hash: ZERO }; return { seq: d.seq + 1, prev: d.hash }; }
+  function addAudit(b, hid, seq, prev, type, ref) { const hash = auditHash(prev, seq, uidNow(), type, ref); b.set(D(`households/${hid}/audit/${seq}`), { seq, prevHash: prev, hash, actor: uidNow(), type, ref, at: ts() }); b.set(D(`households/${hid}/meta/auditHead`), { seq, hash }); }
+  async function audited(hid, fn) { for (let attempt = 0; ; attempt++) { try { const { seq, prev } = await nextAudit(hid), b = F.writeBatch(db); await fn(b, seq, prev); await b.commit(); return; } catch (e) { if (attempt >= 1 || e.code !== 'permission-denied') throw e; } } } // one retry if the head moved
+  const toList = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  return {
+    onAuth(cb) { Au.onAuthStateChanged(auth, u => cb(userOf(u))); Au.getRedirectResult(auth).catch(() => {}); },
+    async signUp(email, pw, name) { const c = await Au.createUserWithEmailAndPassword(auth, email, pw); await Au.updateProfile(c.user, { displayName: name }); await Au.sendEmailVerification(c.user); return userOf(auth.currentUser); },
+    async signIn(email, pw) { await Au.signInWithEmailAndPassword(auth, email, pw); },
+    async google() { const p = new Au.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); try { await Au.signInWithPopup(auth, p); } catch (e) { if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported'].includes(e.code)) await Au.signInWithRedirect(auth, p); else throw e; } },
+    signOut: () => Au.signOut(auth),
+    async sendVerify() { await Au.sendEmailVerification(auth.currentUser); },
+    async reloadUser() { await auth.currentUser.reload(); return userOf(auth.currentUser); },
+    async getProfile(uid) { const s = await F.getDoc(D(`users/${uid}`)); return s.exists() ? s.data() : null; },
+    async setProfile(uid, data) { await F.setDoc(D(`users/${uid}`), { uid, ...data }, { merge: true }); },
+    async createHousehold({ hid, name, currency, displayName }) {
+      const u = uidNow(), b = F.writeBatch(db), hash = auditHash(ZERO, 1, u, 'household_created', hid);
+      b.set(D(`households/${hid}`), { name, currency, createdBy: u, createdAt: ts(), activeUids: [u], memberCap: MAX_MEMBERS });
+      b.set(D(`households/${hid}/members/${u}`), { uid: u, displayName, status: 'active', joinedAt: ts() });
+      b.set(D(`households/${hid}/audit/1`), { seq: 1, prevHash: ZERO, hash, actor: u, type: 'household_created', ref: hid, at: ts() });
+      b.set(D(`households/${hid}/meta/auditHead`), { seq: 1, hash }); await b.commit();
+    },
+    async getHousehold(hid) { const s = await F.getDoc(D(`households/${hid}`)); return s.exists() ? { id: s.id, ...s.data() } : null; },
+    async listMembers(hid) { return toList(await F.getDocs(F.collection(db, `households/${hid}/members`))); },
+    async getInvite(code) { const s = await F.getDoc(D(`invites/${code}`)); return s.exists() ? { id: s.id, ...s.data() } : null; },
+    async createInvite(hid, maxUses) { const code = rid(24); await audited(hid, (b, seq, prev) => { b.set(D(`invites/${code}`), { householdId: hid, createdBy: uidNow(), createdAt: ts(), maxUses, uses: 0, revoked: false, auditSeq: seq }); addAudit(b, hid, seq, prev, 'invite_created', code); }); return code; },
+    async revokeInvite(hid, code) { await audited(hid, (b, seq, prev) => { b.update(D(`invites/${code}`), { revoked: true, auditSeq: seq }); addAudit(b, hid, seq, prev, 'invite_revoked', code); }); },
+    async joinHousehold(code, displayName) {
+      const inv = await this.getInvite(code); if (!inv) throw Object.assign(new Error('bad code'), { code: 'rs/bad-code' }); const hid = inv.householdId, u = uidNow();
+      await audited(hid, (b, seq, prev) => {
+        b.update(D(`invites/${code}`), { uses: F.increment(1) });
+        b.set(D(`households/${hid}/members/${u}`), { uid: u, displayName, status: 'active', joinedAt: ts(), inviteCode: code, auditSeq: seq });
+        b.update(D(`households/${hid}`), { activeUids: F.arrayUnion(u) }); addAudit(b, hid, seq, prev, 'member_joined', u);
+      }); return hid;
+    },
+    async leave(hid) { const u = uidNow(); await audited(hid, (b, seq, prev) => { b.update(D(`households/${hid}/members/${u}`), { status: 'left', leftAt: ts(), auditSeq: seq }); b.update(D(`households/${hid}`), { activeUids: F.arrayRemove(u) }); addAudit(b, hid, seq, prev, 'member_left', u); }); },
+    async renameMe(hid, name) { await F.updateDoc(D(`households/${hid}/members/${uidNow()}`), { displayName: name }); },
+    async addExpense(hid, eid, exp, proof, images) {
+      await audited(hid, (b, seq, prev) => {
+        b.set(D(`households/${hid}/expenses/${eid}`), { ...exp, createdBy: uidNow(), createdAt: ts(), auditSeq: seq, proofId: 'p_' + eid });
+        b.set(D(`households/${hid}/proofs/p_${eid}`), { expenseId: eid, ...proof, amount: exp.amount, imageCount: images.length, createdBy: uidNow() });
+        images.forEach((im, i) => b.set(D(`households/${hid}/proofs/p_${eid}/images/${i}`), { data: F.Bytes.fromUint8Array(im), mime: 'image/jpeg' }));
+        addAudit(b, hid, seq, prev, 'expense_created', eid);
+      });
+    },
+    async listExpenses(hid) { return toList(await F.getDocs(F.collection(db, `households/${hid}/expenses`))).sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)); },
+    async getProof(hid, eid) { const s = await F.getDoc(D(`households/${hid}/proofs/p_${eid}`)); return s.exists() ? s.data() : null; },
+    async getImage(hid, eid, i) { const s = await F.getDoc(D(`households/${hid}/proofs/p_${eid}/images/${i}`)); return s.exists() ? s.data().data.toUint8Array() : null; },
+    async listAudit(hid) { return toList(await F.getDocs(F.collection(db, `households/${hid}/audit`))).sort((a, b) => a.seq - b.seq); }
+  };
+}
+
+// ---------- app state ----------
+const S = { user: null, profile: null, hid: null, hh: null, members: [], expenses: [], audit: [], tab: 'dashboard', screen: 'loading', msg: '', err: '', legacy: false, lastCode: null, authMode: 'login' };
+let B = null;
+const $app = document.getElementById('app');
+const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'value') e.value = v; else e.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat()) e.append(c && c.nodeType ? c : document.createTextNode(c ?? '')); return e; };
+const nameOf = uid => { const m = S.members.find(x => x.uid === uid); return !m ? t('former') : m.displayName; };
+const errText = e => e?.code === 'permission-denied' ? t('errDenied') : (e?.code ? `${t('errGeneric')} (${e.code})` : `${t('errGeneric')}${e?.message ? ': ' + e.message : ''}`);
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+function setTheme(dark) { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; store.set('rs.theme', dark ? 'dark' : 'light'); }
+function setLang(l) { lang = l === 'es' ? 'es' : 'en'; document.documentElement.lang = lang; store.set('rs.lang', lang); }
+const go = (patch) => { Object.assign(S, patch); render(); };
+const flash = (msg, err = '') => { S.msg = msg; S.err = err; };
+
+// ---------- flows ----------
+async function loadHousehold() {
+  S.legacy = false; S.hh = null; S.members = [];
+  S.profile = await B.getProfile(S.user.uid).catch(() => null); S.hid = S.profile?.householdId || null;
+  if (!S.hid) return go({ screen: 'onboard' });
+  let hh = null; try { hh = await B.getHousehold(S.hid); } catch { hh = null; }
+  if (!hh || !Array.isArray(hh.activeUids) || !hh.activeUids.includes(S.user.uid)) { S.legacy = true; S.hid = null; return go({ screen: 'onboard' }); }
+  S.hh = hh; await refreshData(); go({ screen: 'main' });
+}
+async function refreshData() { const hid = S.hid; [S.hh, S.members, S.expenses, S.audit] = await Promise.all([B.getHousehold(hid), B.listMembers(hid), B.listExpenses(hid), B.listAudit(hid)]); }
+function formErr(msg) { const el = document.getElementById('experr'), b = document.getElementById('saveexp'); if (b) { b.disabled = false; b.textContent = t('save'); } if (el) { el.textContent = msg; return true; } S.err = msg; render(); return false; }
+async function guarded(fn) { try { S.err = ''; await fn(); } catch (e) { const m = e instanceof MoneyError ? ({ image_too_large: t('imgTooBig'), needMembers: t('needMembers') }[e.message] || t('badAmount')) : errText(e); if (S.screen === 'main' && S.tab === 'expenses' && document.getElementById('experr')) formErr(m); else { S.err = m; render(); } } }
+
+// ---------- views ----------
+function authView() {
+  const signup = S.authMode === 'signup';
+  const f = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const d = new FormData(f), em = d.get('email').trim(), pw = d.get('password'); if (signup) await B.signUp(em, pw, d.get('name').trim() || em.split('@')[0]); else await B.signIn(em, pw); }); } },
+    h('h2', {}, signup ? t('signup') : t('login')),
+    signup && [h('label', { for: 'nm' }, t('name')), h('input', { id: 'nm', name: 'name', autocomplete: 'name', required: true, maxlength: 40 })],
+    h('label', { for: 'em' }, t('email')), h('input', { id: 'em', name: 'email', type: 'email', autocomplete: 'email', required: true }),
+    h('label', { for: 'pw' }, t('password')), h('input', { id: 'pw', name: 'password', type: 'password', autocomplete: signup ? 'new-password' : 'current-password', required: true, minlength: 8 }),
+    S.err && h('div', { class: 'err', role: 'alert' }, S.err),
+    h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { type: 'submit' }, signup ? t('signup') : t('login')), h('button', { type: 'button', class: 'ghost', onclick: () => guarded(() => B.google()) }, t('google'))),
+    h('p', {}, h('button', { type: 'button', class: 'ghost', onclick: () => go({ authMode: signup ? 'login' : 'signup', err: '' }) }, signup ? t('login') : t('signup'))));
+  return [topBar(), f];
+}
+function topBar() { return h('div', { class: 'row between' }, h('h1', {}, t('app')), h('div', { class: 'row' }, h('button', { class: 'ghost', onclick: () => { setLang(lang === 'en' ? 'es' : 'en'); render(); } }, t('lang')), h('button', { class: 'ghost', 'aria-label': t('theme'), onclick: () => { setTheme(document.documentElement.dataset.theme !== 'dark'); } }, '◐'))); }
+function verifyView() {
+  return [topBar(), h('div', { class: 'card' }, h('h2', {}, t('verifyTitle')), h('p', {}, t('verifyBody'), ' ', h('b', {}, S.user.email)), S.err && h('div', { class: 'err' }, S.err), S.msg && h('div', { class: 'okmsg' }, S.msg),
+    h('div', { class: 'row' }, h('button', { onclick: () => guarded(async () => { S.user = await B.reloadUser(); if (S.user.emailVerified || !S.user.password) { await loadHousehold(); } else render(); }) }, t('verifyBtn')),
+      h('button', { class: 'ghost', onclick: () => guarded(async () => { await B.sendVerify(); flash('✓'); render(); }) }, t('resend')), h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout'))))];
+}
+function onboardView() {
+  const myName = S.user.displayName || S.user.email.split('@')[0];
+  const cf = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const d = new FormData(cf), hid = rid(20); await B.createHousehold({ hid, name: d.get('name').trim(), currency: d.get('currency'), displayName: d.get('me').trim() }); await B.setProfile(S.user.uid, { name: myName, email: S.user.email, householdId: hid, lang }); await loadHousehold(); }); } },
+    h('h2', {}, t('createHh')), h('label', {}, t('hhName')), h('input', { name: 'name', required: true, maxlength: 60 }), h('label', {}, t('name')), h('input', { name: 'me', required: true, maxlength: 40, value: myName }),
+    h('label', {}, t('currency')), h('select', { name: 'currency' }, CURRENCIES.map(c => h('option', { value: c }, c))), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('create'))));
+  const jf = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const d = new FormData(jf), hid = await B.joinHousehold(d.get('code').trim(), d.get('me').trim()); await B.setProfile(S.user.uid, { name: myName, email: S.user.email, householdId: hid, lang }); await loadHousehold(); }); } },
+    h('h2', {}, t('joinHh')), h('label', {}, t('code')), h('input', { name: 'code', required: true, autocomplete: 'off', maxlength: 40 }), h('label', {}, t('name')), h('input', { name: 'me', required: true, maxlength: 40, value: myName }), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('join'))));
+  return [topBar(), h('h1', {}, t('start')), S.legacy && h('div', { class: 'card warn' }, t('legacy')), S.err && h('div', { class: 'err', role: 'alert' }, S.err), cf, jf, h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout'))];
+}
+function mainView() {
+  const tabs = [['dashboard', t('dashboard')], ['expenses', t('expenses')], ['members', t('members')], ['history', t('history')], ['settings', t('settings')]];
+  const body = { dashboard: dashboardView, expenses: expensesView, members: membersView, history: historyView, settings: settingsView }[S.tab]();
+  return [h('div', { class: 'row between' }, h('h1', {}, S.hh.name), h('span', { class: 'pill' }, S.hh.currency)), S.err && h('div', { class: 'err', role: 'alert' }, S.err), S.msg && h('div', { class: 'okmsg' }, S.msg), body,
+    h('nav', {}, tabs.map(([k, l]) => h('button', { 'aria-current': S.tab === k ? 'page' : null, onclick: () => go({ tab: k, err: '', msg: '' }) }, l)))];
+}
+function dashboardView() {
+  const uids = S.members.filter(m => m.status === 'active').map(m => m.uid), net = balances(S.expenses, [...new Set([...uids, ...S.members.map(m => m.uid)])]), cur = S.hh.currency, tr = suggestTransfers(net);
+  return h('div', {}, h('div', { class: 'card' }, h('h2', {}, t('balances')), h('p', { class: 'muted' }, t('owesNote')),
+    Object.entries(net).map(([u, v]) => h('div', { class: 'row between' }, h('span', {}, nameOf(u) + (u === S.user.uid ? ` (${t('youAre')})` : '')), h('b', { class: v > 0 ? 'pos' : v < 0 ? 'neg' : '' }, fmt(v, cur))))),
+    h('div', { class: 'card' }, h('h2', {}, t('suggested')), h('p', { class: 'muted' }, t('suggestedNote')), tr.length ? tr.map(x => h('div', {}, `${nameOf(x.from)} ${t('pays')} ${nameOf(x.to)}: `, h('b', {}, fmt(x.amount, cur)))) : h('div', {}, t('allEven'))),
+    h('div', { class: 'card muted' }, t('pending')));
+}
+function expensesView() {
+  const cur = S.hh.currency, active = S.members.filter(m => m.status === 'active');
+  const f = h('form', { class: 'card', id: 'expform', onsubmit: ev => { ev.preventDefault(); guarded(() => submitExpense(f)); } },
+    h('h2', {}, t('addExpense')), h('label', {}, t('desc')), h('input', { name: 'desc', required: true, maxlength: 120 }),
+    h('label', {}, `${t('amount')} (${cur})`), h('input', { name: 'amount', inputmode: 'decimal', required: true, autocomplete: 'off' }),
+    h('label', {}, t('paidBy')), h('select', { name: 'payer' }, active.map(m => h('option', { value: m.uid, selected: m.uid === S.user.uid }, m.displayName))),
+    h('label', {}, t('split')), h('select', { name: 'mode', onchange: ev => { f.querySelectorAll('.cust').forEach(e => e.hidden = ev.target.value !== 'custom'); } }, h('option', { value: 'equal' }, t('equal')), h('option', { value: 'custom' }, t('custom'))),
+    h('label', {}, t('among')), active.map(m => h('div', { class: 'row' }, h('label', { class: 'grow', style: 'margin:4px 0;color:inherit' }, h('input', { type: 'checkbox', name: 'u_' + m.uid, checked: true }), m.displayName), h('input', { class: 'cust', name: 'c_' + m.uid, hidden: true, inputmode: 'decimal', placeholder: '0.00', style: 'width:110px', autocomplete: 'off' }))),
+    h('h3', {}, t('proof')), h('label', {}, t('proofKind')), h('select', { name: 'kind' }, h('option', { value: 'stamped_receipt' }, t('k_stamped')), h('option', { value: 'official_receipt' }, t('k_official')), h('option', { value: 'electronic_payment' }, t('k_electronic'))),
+    h('label', {}, t('store')), h('input', { name: 'store', required: true, maxlength: 80 }), h('label', {}, t('date')), h('input', { name: 'pdate', type: 'date', required: true, value: new Date().toISOString().slice(0, 10) }),
+    h('label', {}, t('img1')), h('input', { name: 'img0', type: 'file', accept: 'image/*', capture: 'environment' }), h('label', {}, t('img2')), h('input', { name: 'img1', type: 'file', accept: 'image/*' }),
+    h('div', { id: 'experr', class: 'err', role: 'alert' }), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit', id: 'saveexp' }, t('save'))));
+  const list = S.expenses.length ? S.expenses.map(e => h('div', { class: 'card' }, h('div', { class: 'row between' }, h('b', {}, e.description), h('b', {}, fmt(e.amount, e.currency))),
+    h('div', { class: 'muted' }, `${t('paidBy')}: ${nameOf(e.payerUid)}`), h('div', { class: 'muted' }, e.uids.map((u, i) => `${nameOf(u)} ${fmt(e.parts[i], e.currency)}`).join(' · ')),
+    h('button', { class: 'ghost', onclick: ev => showProof(e, ev.target) }, t('viewProof')), h('div', { class: 'proofbox' }))) : [h('p', { class: 'muted' }, t('noExpenses'))];
+  return h('div', {}, f, ...list);
+}
+async function showProof(e, btn) {
+  const box = btn.parentElement.querySelector('.proofbox'); box.replaceChildren(); btn.disabled = true;
+  try { const p = await B.getProof(S.hid, e.id); if (!p) return; box.append(h('div', { class: 'muted' }, `${p.store} · ${p.purchaseDate} · ${p.kind}`));
+    for (let i = 0; i < p.imageCount; i++) { const bytes = await B.getImage(S.hid, e.id, i); if (bytes) box.append(h('img', { class: 'thumb', alt: t('proofOf'), src: URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })) })); } }
+  catch (er) { S.err = errText(er); render(); } finally { btn.disabled = false; }
+}
+async function submitExpense(f) {
+  const d = new FormData(f), cur = S.hh.currency, amount = parseMinor(d.get('amount')), active = S.members.filter(m => m.status === 'active');
+  const uids = active.map(m => m.uid).filter(u => d.get('u_' + u)); if (!uids.length) throw new MoneyError('needMembers');
+  const eid = rid(20); let parts;
+  if (d.get('mode') === 'equal') { const s = splitEqual(amount, uids, eid); parts = uids.map(u => s[u]); }
+  else { parts = uids.map(u => { const v = String(d.get('c_' + u) || '').trim(); return v ? parseMinor(v) : 0; }); if (parts.reduce((a, b) => a + b, 0) !== amount) return formErr(t('sharesSum')); }
+  const files = [d.get('img0'), d.get('img1')].filter(x => x && x.size > 0); if (!files.length) return formErr(t('needProof'));
+  document.getElementById('saveexp').textContent = t('saving'); document.getElementById('saveexp').disabled = true;
+  const images = []; for (const x of files) images.push(await compressImage(x));
+  const chk = checkImages(images); if (!chk.ok) return formErr(t('imgTooBig'));
+  const exp = { payerUid: d.get('payer'), amount, uids, parts, splitType: d.get('mode') === 'equal' ? 'equal' : 'custom', currency: cur, description: d.get('desc').trim() };
+  await B.addExpense(S.hid, eid, exp, { kind: d.get('kind'), store: d.get('store').trim(), purchaseDate: d.get('pdate') }, images);
+  await refreshData(); S.msg = t('e_created'); S.err = ''; render();
+}
+function membersView() {
+  const free = MAX_MEMBERS - S.hh.activeUids.length, lastKey = 'rs.lastInvite.' + S.hid;
+  const inv = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const n = Math.max(1, Math.min(free, parseInt(new FormData(inv).get('uses'), 10) || 1)); const code = await B.createInvite(S.hid, n); store.set(lastKey, code); S.lastCode = code; await refreshData(); render(); }); } },
+    h('h2', {}, t('inviteNew')), h('p', { class: 'muted' }, `${t('inviteInfo')} (${free} ${t('seats')})`),
+    free > 0 ? [h('label', {}, t('inviteUses')), h('input', { name: 'uses', type: 'number', min: 1, max: free, value: Math.min(free, 3) }), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('inviteNew')))] : h('p', {}, t('members8')),
+    S.lastCode && h('div', {}, h('p', { class: 'mono', id: 'newcode' }, S.lastCode), h('button', { type: 'button', class: 'ghost', onclick: () => { navigator.clipboard?.writeText(S.lastCode); } }, t('copy'))));
+  return h('div', {}, inv, h('div', { class: 'card' }, h('h2', {}, t('members')), S.members.sort((a, b) => (a.status === b.status ? 0 : a.status === 'active' ? -1 : 1)).map(m => h('div', { class: 'row between' }, h('span', {}, m.displayName + (m.uid === S.user.uid ? ` (${t('youAre')})` : '')), h('span', { class: 'pill' }, t(m.status === 'active' ? 'active' : 'left'))))));
+}
+function historyView() {
+  const v = verifyChain(S.audit), revoked = new Set(S.audit.filter(a => a.type === 'invite_revoked').map(a => a.ref));
+  return h('div', {}, h('div', { class: 'card' }, h('p', { class: 'muted' }, t('chain')), v.ok ? h('b', { class: 'pos' }, t('chainOk')) : h('b', { class: 'neg' }, `${t('chainBad')} ${v.at}`)),
+    [...S.audit].reverse().map(a => h('div', { class: 'card' }, h('div', { class: 'row between' }, h('b', {}, t('a_' + a.type)), h('span', { class: 'muted' }, a.at?.toDate ? a.at.toDate().toLocaleString(lang) : '')),
+      h('div', { class: 'muted' }, `#${a.seq} · ${nameOf(a.actor)}`),
+      a.type === 'invite_created' && (revoked.has(a.ref) ? h('span', { class: 'pill' }, t('revoked')) : h('button', { class: 'ghost', onclick: () => guarded(async () => { await B.revokeInvite(S.hid, a.ref); await refreshData(); render(); }) }, t('revoke'))))));
+}
+function settingsView() {
+  const me = S.members.find(m => m.uid === S.user.uid), f = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { await B.renameMe(S.hid, new FormData(f).get('name').trim()); await refreshData(); render(); }); } },
+    h('h2', {}, t('renameMe')), h('input', { name: 'name', required: true, maxlength: 40, value: me?.displayName || '' }), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('saveName'))));
+  return h('div', {}, f, h('div', { class: 'card row' }, h('button', { class: 'ghost', onclick: () => { setLang(lang === 'en' ? 'es' : 'en'); render(); } }, t('lang')), h('button', { class: 'ghost', onclick: () => setTheme(document.documentElement.dataset.theme !== 'dark') }, t('theme')), h('button', { class: 'ghost', onclick: () => guarded(async () => { await refreshData(); render(); }) }, t('refresh'))),
+    h('div', { class: 'card row' }, h('button', { class: 'danger', onclick: () => { if (confirm(t('leaveConfirm'))) guarded(async () => { await B.leave(S.hid); await B.setProfile(S.user.uid, { householdId: null }); S.hid = null; await loadHousehold(); }); } }, t('leave')), h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout'))));
+}
+function render() {
+  const view = { loading: () => [h('p', {}, t('loading'))], auth: authView, verify: verifyView, onboard: onboardView, main: mainView }[S.screen]();
+  $app.replaceChildren(...[view].flat().filter(Boolean));
+}
+
+// ---------- boot ----------
+(async function boot() {
+  setLang(store.get('rs.lang') || (navigator.language || 'en').slice(0, 2));
+  setTheme((store.get('rs.theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark');
+  window.__RS = { parseMinor, splitEqual, balances, suggestTransfers, auditHash, verifyChain, checkImages, estimateDocBytes, sha256Hex, fmt, S }; // read-only helpers for tests
+  render();
+  try { B = window.__RS_FAKE__ || await realBackend(); } catch (e) { S.err = errText(e); return go({ screen: 'auth' }); }
+  B.onAuth(async u => {
+    S.user = u; S.err = ''; S.msg = ''; S.tab = 'dashboard'; S.lastCode = null;
+    if (!u) { S.hid = null; S.hh = null; return go({ screen: 'auth' }); }
+    if (u.password && !u.emailVerified) return go({ screen: 'verify' });
+    try { await loadHousehold(); } catch (e) { S.err = errText(e); go({ screen: 'onboard' }); }
+  });
+})();
 </script>
 </body>
 </html>

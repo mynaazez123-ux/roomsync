@@ -161,7 +161,9 @@ service cloud.firestore {
         allow update, delete: if false;
       }
       match /meta/auditHead {
-        allow read: if isActive(hid);
+        // A joiner must read the head (counter + hash only) to chain their join entry before they are a member.
+        allow get: if signedIn();
+        allow list: if false;
         allow create: if signedIn() && request.resource.data.keys().hasOnly(['seq', 'hash'])
           && request.resource.data.seq == 1 && existsAfter(auditPath(hid, 1));
         allow update: if signedIn() && request.resource.data.keys().hasOnly(['seq', 'hash'])
