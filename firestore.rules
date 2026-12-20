@@ -453,9 +453,19 @@ service cloud.firestore {
         allow create: if isActive(hid) && rid == 'rev_' + request.resource.data.targetId
           && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time
           && ((request.resource.data.kind == 'expense'
-               && request.resource.data.keys().hasOnly(['kind', 'targetId', 'voteId', 'payerUid', 'amount', 'uids', 'parts', 'createdBy', 'createdAt', 'auditSeq'])
-               && passedVote(hid, request.resource.data.voteId, 'reverse_expense')
-               && get(votePath(hid, request.resource.data.voteId)).data.subject == request.resource.data.targetId
+               && request.resource.data.keys().hasOnly(['kind', 'targetId', 'voteId', 'objectionId', 'payerUid', 'amount', 'uids', 'parts', 'createdBy', 'createdAt', 'auditSeq'])
+               && (
+                    // (a) an approved "reverse expense" vote on this expense
+                    ( !('objectionId' in request.resource.data)
+                      && passedVote(hid, request.resource.data.voteId, 'reverse_expense')
+                      && get(votePath(hid, request.resource.data.voteId)).data.subject == request.resource.data.targetId )
+                    // (b) an UPHELD objection: the objection vote passed, its decision says upheld, it was never withdrawn, and it concerns this expense
+                    || ( 'objectionId' in request.resource.data
+                      && passedVote(hid, request.resource.data.voteId, 'objection')
+                      && get(votePath(hid, request.resource.data.voteId)).data.subject == request.resource.data.objectionId
+                      && get(colPath(hid, 'objections', request.resource.data.objectionId)).data.expenseId == request.resource.data.targetId
+                      && get(colPath(hid, 'objDecisions', request.resource.data.objectionId)).data.upheld == true
+                      && !exists(colPath(hid, 'objWithdrawals', request.resource.data.objectionId)) ))
                && get(colPath(hid, 'expenses', request.resource.data.targetId)).data.amount == request.resource.data.amount
                && get(colPath(hid, 'expenses', request.resource.data.targetId)).data.payerUid == request.resource.data.payerUid
                && get(colPath(hid, 'expenses', request.resource.data.targetId)).data.uids == request.resource.data.uids

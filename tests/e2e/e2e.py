@@ -54,12 +54,28 @@ with sync_playwright() as p:
     check('VTE tally rules (2: unanimity; 3+: quorum 50% and yes>no; abstain excluded)', r['tally'] == [True, False, False, False, True, True, False, False, True, True, False, True], r['tally'])
     check('only https links are accepted', r['url'][0] and r['url'][1] is None and r['url'][2] is None and r['url'][3] is None)
 
+    # ---------- password reset (signed-out screen) ----------
+    pg.click('#forgot'); pg.wait_for_selector('text=Reset password'); pg.fill('#rem', 'nobody-here@x.com'); pg.click('button:text-is("Send reset link")'); pg.wait_for_selector('#resetmsg')
+    m1 = pg.inner_text('#resetmsg'); check('reset requested for an UNKNOWN email shows the same neutral message (no account enumeration)', 'If an account exists' in m1)
+    check('reset request reached the backend adapter', pg.evaluate("window.__RS_DB__.resets.includes('nobody-here@x.com')"))
+    pg.click('button:text-is("Back to log in")'); pg.wait_for_selector('text=Log in'); check('back to login works', pg.locator('#forgot').count() == 1)
+    pg.click('#forgot'); pg.fill('#rem', 'alice@x.com'); pg.click('button:text-is("Send reset link")'); pg.wait_for_selector('#resetmsg'); check('reset for a normal email shows the same message', pg.inner_text('#resetmsg') == m1)
+    pg.click('button:text-is("Back to log in")')
+
     # ---------- account, household, invite ----------
     pg.click('text=Create account'); pg.fill('#nm', 'Alice'); pg.fill('#em', 'alice@x.com'); pg.fill('#pw', 'password123'); pg.click('form button[type=submit]')
     pg.wait_for_selector('text=Verify your email'); check('unverified email held at verify screen', True)
     pg.evaluate('window.__VERIFY_NOW__ = true'); pg.click('text=I verified my email'); pg.wait_for_selector('text=Create a household')
     pg.fill('input[name=name]', 'Flat 4'); pg.select_option('select[name=currency]', 'USD'); pg.click('button:has-text("Create")'); pg.wait_for_selector('text=Balances')
     check('household created (USD)', S('hh.currency') == 'USD')
+    pg.evaluate("window.__RS_DB__.now = new Date(2026,11,20,8,0).getTime()"); pg.evaluate("window.__RS.reload()"); settle()
+    def greet(hr):
+        pg.evaluate(f"window.__RS_DB__.now = new Date(2026,11,20,{hr},0).getTime()"); pg.evaluate("window.__RS.reload()"); settle(); return pg.inner_text('#greet')
+    check('greeting 08:00 = Good morning, Alice', greet(8) == 'Good morning, Alice')
+    check('greeting 14:00 = Good afternoon', greet(14).startswith('Good afternoon, Alice'))
+    check('greeting 20:00 and 03:00 = Good evening', greet(20).startswith('Good evening') and greet(3).startswith('Good evening'))
+    check('greeting boundaries 12:00 afternoon, 18:00 evening, 05:00 morning', greet(12).startswith('Good afternoon') and greet(18).startswith('Good evening') and greet(5).startswith('Good morning'))
+    pg.evaluate("window.__RS_DB__.now = Date.UTC(2026,11,20,10,0)"); pg.evaluate("window.__RS.reload()"); settle()
     more('Members'); pg.fill('input[name=uses]', '3'); pg.click('form button:has-text("New invite code")'); pg.wait_for_selector('#newcode'); code = pg.inner_text('#newcode'); check('invite code shown', len(code) >= 16)
     add_expense('Groceries', '10.01', img=IMG); check('expense saved', 'Groceries' in pg.inner_text('#app'))
     add_expense('Groceries again', '10.01', img=IMG); check('exact duplicate receipt image blocked in same household', 'already used' in pg.inner_text('#experr') and 'Groceries again' not in pg.evaluate("window.__RS.S.expenses.map(e=>e.description).join('|')"))
@@ -103,13 +119,23 @@ with sync_playwright() as p:
     vote('Objection to expense', 'Yes'); as_user('bob@x.com'); tab('Votes'); vote('Objection to expense', 'Yes'); as_user('alice@x.com'); tab('Votes'); check('alice sees she is recused and has no ballot buttons', 'recused' in card('Objection to expense').inner_text() and card('Objection to expense').locator('button:text-is("Yes")').count() == 0)
     advance(); tab('Expenses'); check('objection decision recorded after 48 h (upheld)', 'upheld' in card('Groceries').inner_text())
 
+    # ---------- upheld objection => compensating record, balances updated, originals kept ----------
+    check('upheld objection created ONE compensating record linked to the original expense', S("reversals.length") == 1 and S("reversals[0].targetId") == S("expenses[0].id") and S("reversals[0].id") == 'rev_' + S("expenses[0].id") and S("reversals[0].objectionId") == S("votes.find(v=>v.type==='objection').subject"))
+    check('original expense still present and unchanged', S("expenses.length") == 1 and S("expenses[0].amount") == 1001 and 'Reversed' in card('Groceries').inner_text() and 'objection upheld' in card('Groceries').inner_text())
+    check('both objections (withdrawn + upheld) and their reasons still on record', S("objData.list.length") == 2 and 'Second objection' in card('Groceries').inner_text())
+    n = net(); check('balances back to zero after upheld objection', all(v == 0 for v in n.values()), n)
+    check('upheld-objection reversal audited', pg.evaluate("window.__RS_DB__.audit[Object.keys(window.__RS_DB__.hh)[0]].some(a=>a.type==='expense_reversed')"))
+    check('no second objection/reversal possible on a reversed expense', card('Groceries').locator('summary:text-is("Object")').count() == 0 and card('Groceries').locator('summary:text-is("Request reversal")').count() == 0)
+    check('second reversal of the same expense is refused', pg.evaluate("(async()=>{try{const S=window.__RS.S; const v=S.votes.find(v=>v.type==='objection'); await window.__RS_FAKE__.createReversal(S.hid,'expense',S.expenses[0],v.id,v.subject); return false}catch(e){return true}})()"))
+    check('reversal via objection refused for a withdrawn/other objection id', pg.evaluate("(async()=>{try{const S=window.__RS.S; await window.__RS_FAKE__.createReversal(S.hid,'expense',S.expenses[0],S.votes.find(v=>v.type==='objection').id,'nonexistent'); return false}catch(e){return true}})()"))
+
     # ---------- reversal of an expense (recusal, vote, compensating record) ----------
-    before = net(); as_user('bob@x.com'); tab('Expenses'); c = card('Groceries'); c.locator('summary:text-is("Request reversal")').click(); c.locator('details:has(> summary:text-is("Request reversal")) textarea').fill('Wrong receipt, records a personal item'); c.locator('details:has(> summary:text-is("Request reversal")) button:text-is("Request reversal")').click(); settle()
+    as_user('alice@x.com'); add_expense('Cleaning', '12.00'); before = net(); as_user('bob@x.com'); tab('Expenses'); c = card('Cleaning'); c.locator('summary:text-is("Request reversal")').click(); c.locator('details:has(> summary:text-is("Request reversal")) textarea').fill('Wrong receipt, records a personal item'); c.locator('details:has(> summary:text-is("Request reversal")) button:text-is("Request reversal")').click(); settle()
     tab('Votes'); check('reversal vote excludes the recorder (2 eligible)', S("votes[0].eligible.length") == 2 and S("votes[0].type") == 'reverse_expense')
     vote('Reverse expense', 'Yes'); as_user('carol@x.com'); tab('Votes'); vote('Reverse expense', 'Yes'); advance(); tab('Expenses')
-    check('expense reversed by compensating record, original kept', 'Reversed' in card('Groceries').inner_text() and pg.evaluate("window.__RS.S.expenses.length") == 1 and pg.evaluate("window.__RS.S.reversals.length") == 1)
+    check('expense reversed by compensating record, original kept', 'Reversed' in card('Cleaning').inner_text() and pg.evaluate("window.__RS.S.expenses.length") == 2 and pg.evaluate("window.__RS.S.reversals.length") == 2)
     n = net(); check('balances back to zero after reversal', all(v == 0 for v in n.values()), n)
-    check('reversal is one-only (derived id)', pg.evaluate("(async()=>{try{const S=window.__RS.S; await window.__RS_FAKE__.createReversal(S.hid,'expense',S.expenses[0],S.votes.find(v=>v.type==='reverse_expense').id); return false}catch(e){return true}})()"))
+    check('reversal is one-only (derived id)', pg.evaluate("(async()=>{try{const S=window.__RS.S; await window.__RS_FAKE__.createReversal(S.hid,'expense',S.expenses.find(e=>e.description==='Cleaning'),S.votes.find(v=>v.type==='reverse_expense').id); return false}catch(e){return true}})()"))
 
     # ---------- settlements ----------
     as_user('bob@x.com'); add_expense('Internet', '30.00'); n = net(); check('30.00 split equally: bob is owed 20.00', n['u_bob'] == 2000 and n['u_alice'] == -1000 and n['u_carol'] == -1000, n)
@@ -187,9 +213,16 @@ with sync_playwright() as p:
 
     # ---------- history, i18n, theme, layout ----------
     as_user('alice@x.com'); more('History'); check('audit chain verifies and lists all operation types', 'Chain consistent' in pg.inner_text('#app') and all(x in pg.inner_text('#app') for x in ['Vote closed', 'Objection withdrawn', 'Expense reversed', 'Payment confirmed']))
+    # ---------- every visible button is wired (no decorative buttons) ----------
+    DEAD = "[...document.querySelectorAll('#app button, nav button')].filter(b => !b.dataset.w && !(b.type === 'submit' && b.form && b.form.dataset.w)).map(b => b.textContent.trim())"
+    dead = {}
+    for k in ['Dashboard', 'Expenses', 'Votes', 'Tasks', 'Chat']: tab(k); dead[k] = pg.evaluate(DEAD)
+    for k in ['Members', 'Money', 'House rules', 'History', 'Settings']: more(k); dead[k] = pg.evaluate(DEAD)
+    check('every button on every screen has a handler (dead buttons: %s)' % {k: v for k, v in dead.items() if v}, all(not v for v in dead.values()))
     more('Settings'); pg.click('button:text-is("Español")'); check('Spanish', 'Más' in pg.inner_text('nav')); pg.click('button:text-is("Modo oscuro")'); check('dark mode', pg.evaluate("document.documentElement.dataset.theme") == 'dark')
     for k in ['Panel', 'Gastos', 'Votos', 'Tareas', 'Chat']:
         tab(k); check(f'no horizontal overflow at 390px ({k})', pg.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"))
+    tab('Panel'); check('Spanish greeting', pg.inner_text('#greet').split(',')[0] in ('Buenos días','Buenas tardes','Buenas noches'))
     pg.evaluate("window.__RS_DB__.audit[Object.keys(window.__RS_DB__.hh)[0]][1].ref = 'forged'"); pg.evaluate("window.__RS.reload()"); more('Historial', 'Más'); pg.wait_for_selector('text=Cadena inconsistente'); check('tampered audit entry detected', True)
     errs = [e for e in errors if 'gstatic' not in e and 'ERR_FAILED' not in e and 'Failed to load resource' not in e]; check('no uncaught page errors', not errs, errs[:3])
     b.close()

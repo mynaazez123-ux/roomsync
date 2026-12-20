@@ -77,7 +77,7 @@ const T = {
 
 let lang = 'en';
 const t = k => T[lang][k] ?? T.en[k] ?? k;
-Object.assign(T.en, { dupImage:'This exact receipt image was already used in this household. It cannot be submitted again.', viewOriginal:'View the original receipt', noVoters:'No one is left to vote: the recorder and the payer are both excluded and no other member is eligible.', dupSame:'The same image was selected twice.',
+Object.assign(T.en, { viaObjection:'objection upheld', forgot:'Forgot password?', resetTitle:'Reset password', resetSend:'Send reset link', resetSent:'If an account exists for this email, a reset link has been sent. Check your inbox and spam folder.', backLogin:'Back to log in', goodMorning:'Good morning', goodAfternoon:'Good afternoon', goodEvening:'Good evening', dupImage:'This exact receipt image was already used in this household. It cannot be submitted again.', viewOriginal:'View the original receipt', noVoters:'No one is left to vote: the recorder and the payer are both excluded and no other member is eligible.', dupSame:'The same image was selected twice.',
  more:'More', votes:'Votes', tasks:'Tasks', chat:'Chat', money:'Money', rules:'House rules', menuTitle:'More', back:'Back',
  newProposal:'New proposal', pType:'Type', p_house_rule:'House rule', p_threshold:'Large-expense threshold', p_currency_change:'Change currency', p_large_expense:'Approve a large expense', p_reverse_expense:'Reverse expense', p_reverse_settlement:'Reverse payment', p_objection:'Objection to expense',
  ruleText:'Rule text', thresholdVal:'Threshold amount (0 = off)', newCurrency:'New currency', amountLbl:'Amount', openVote:'Open vote', votingOpen:'Open until', closing:'Deadline passed: result is recorded the next time someone opens the app', passed:'Passed', failed:'Did not pass', quorumNo:'no quorum',
@@ -91,7 +91,7 @@ Object.assign(T.en, { dupImage:'This exact receipt image was already used in thi
  deleteAcct:'Delete my account', blocked:'Cannot delete yet. Settle first:', bal:'non-zero balance', pendS:'a pending payment', openV:'an open vote involving you', openO:'an open objection involving you', deleteConfirm:'Anonymize your profile and delete your login? Financial records stay under your internal ID only.', deleted:'Account deleted.', recent:'Recent login needed: log in again, then retry.',
  formerTitle:'You left this household', formerNote:'You see only records that involve you. Balances stay and can still be settled.', startOther:'Start or join another household', openFormer:'Open former household', largeOn:'Large-expense threshold', off:'off', currencyNow:'Currency',
  a_vote_opened:'Vote opened', a_vote_closed:'Vote closed', a_objection_filed:'Objection filed', a_objection_withdrawn:'Objection withdrawn', a_expense_reversed:'Expense reversed', a_settlement_recorded:'Payment recorded', a_settlement_confirmed:'Payment confirmed', a_settlement_cancelled:'Payment cancelled', a_settlement_rejected:'Payment rejected', a_settlement_reversed:'Payment reversed', a_rule_adopted:'House rule adopted', a_setting_changed:'Setting changed', amountAbove:'Amount' });
-Object.assign(T.es, { dupImage:'Esta imagen exacta del recibo ya se usó en este hogar. No se puede enviar de nuevo.', viewOriginal:'Ver el recibo original', noVoters:'Nadie puede votar: quien registró el gasto y quien pagó quedan excluidos y no hay otro miembro elegible.', dupSame:'Se seleccionó dos veces la misma imagen.',
+Object.assign(T.es, { viaObjection:'objeción aceptada', forgot:'¿Olvidaste tu contraseña?', resetTitle:'Restablecer contraseña', resetSend:'Enviar enlace', resetSent:'Si existe una cuenta con este correo, se envió un enlace de restablecimiento. Revisa tu bandeja y el spam.', backLogin:'Volver a iniciar sesión', goodMorning:'Buenos días', goodAfternoon:'Buenas tardes', goodEvening:'Buenas noches', dupImage:'Esta imagen exacta del recibo ya se usó en este hogar. No se puede enviar de nuevo.', viewOriginal:'Ver el recibo original', noVoters:'Nadie puede votar: quien registró el gasto y quien pagó quedan excluidos y no hay otro miembro elegible.', dupSame:'Se seleccionó dos veces la misma imagen.',
  more:'Más', votes:'Votos', tasks:'Tareas', chat:'Chat', money:'Dinero', rules:'Reglas de la casa', menuTitle:'Más', back:'Atrás',
  newProposal:'Nueva propuesta', pType:'Tipo', p_house_rule:'Regla de la casa', p_threshold:'Umbral de gasto grande', p_currency_change:'Cambiar moneda', p_large_expense:'Aprobar un gasto grande', p_reverse_expense:'Revertir gasto', p_reverse_settlement:'Revertir pago', p_objection:'Objeción a un gasto',
  ruleText:'Texto de la regla', thresholdVal:'Importe del umbral (0 = desactivado)', newCurrency:'Nueva moneda', amountLbl:'Importe', openVote:'Abrir votación', votingOpen:'Abierta hasta', closing:'Plazo cumplido: el resultado se registra la próxima vez que alguien abra la app', passed:'Aprobada', failed:'No aprobada', quorumNo:'sin quórum',
@@ -198,6 +198,7 @@ async function realBackend() {
     async google() { const p = new Au.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); try { await Au.signInWithPopup(auth, p); } catch (e) { if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported'].includes(e.code)) await Au.signInWithRedirect(auth, p); else throw e; } },
     signOut: () => Au.signOut(auth),
     async sendVerify() { await Au.sendEmailVerification(auth.currentUser); },
+    async resetPassword(email) { try { await Au.sendPasswordResetEmail(auth, email); } catch (e) { if (e.code !== 'auth/user-not-found') throw e; } }, // never reveals whether the account exists
     async reloadUser() { await auth.currentUser.reload(); return userOf(auth.currentUser); },
     async getProfile(uid) { const s = await F.getDoc(D(`users/${uid}`)); return s.exists() ? s.data() : null; },
     async setProfile(uid, data) { await F.setDoc(D(`users/${uid}`), { uid, ...data }, { merge: true }); },
@@ -273,8 +274,8 @@ async function realBackend() {
       const v = (await F.getDoc(D(`households/${hid}/votes/${vid}`))).data(), r = tallyResult(v);
       await audited(hid, (b, seq, prev) => { b.set(D(`households/${hid}/votes/${vid}/result/final`), { ...r, closedBy: uidNow(), at: ts(), auditSeq: seq }); if (v.type === 'objection') b.set(D(`households/${hid}/objDecisions/${v.subject}`), { voteId: vid, upheld: r.passed, at: ts() }); addAudit(b, hid, seq, prev, 'vote_closed', vid); });
     },
-    async createReversal(hid, kind, target, voteId) {
-      const base = { kind, targetId: target.id, voteId, createdBy: uidNow() }, data = kind === 'expense' ? { ...base, payerUid: target.payerUid, amount: target.amount, uids: target.uids, parts: target.parts } : { ...base, from: target.from, to: target.to, amount: target.amount };
+    async createReversal(hid, kind, target, voteId, objectionId) {
+      const base = { kind, targetId: target.id, voteId, createdBy: uidNow(), ...(objectionId ? { objectionId } : {}) }, data = kind === 'expense' ? { ...base, payerUid: target.payerUid, amount: target.amount, uids: target.uids, parts: target.parts } : { ...base, from: target.from, to: target.to, amount: target.amount };
       await audited(hid, (b, seq, prev) => { b.set(D(`households/${hid}/reversals/rev_${target.id}`), { ...data, createdAt: ts(), auditSeq: seq }); addAudit(b, hid, seq, prev, kind === 'expense' ? 'expense_reversed' : 'settlement_reversed', target.id); });
     },
     async adoptRule(hid, vid, text) { await audited(hid, (b, seq, prev) => { b.set(D(`households/${hid}/houseRules/${vid}`), { text, voteId: vid, at: ts(), auditSeq: seq }); addAudit(b, hid, seq, prev, 'rule_adopted', vid); }); },
@@ -320,7 +321,7 @@ const S = { user: null, profile: null, hid: null, hh: null, members: [], expense
   tab: 'dashboard', sub: 'menu', screen: 'loading', msg: '', err: '', legacy: false, former: false, lastCode: null, authMode: 'login' };
 let B = null;
 const $app = document.getElementById('app');
-const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'value') e.value = v; else e.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat()) e.append(c && c.nodeType ? c : document.createTextNode(c ?? '')); return e; };
+const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === 'class') e.className = v; else if (k.startsWith('on')) { e.addEventListener(k.slice(2), v); e.dataset.w = '1'; } else if (k === 'value') e.value = v; else e.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat()) e.append(c && c.nodeType ? c : document.createTextNode(c ?? '')); return e; };
 const nowMs = () => (window.__RS_NOW__ ? window.__RS_NOW__() : Date.now());
 const activeMembers = () => S.members.filter(m => m.status === 'active');
 const nameOf = uid => { const m = S.members.find(x => x.uid === uid); return !m ? t('former') : m.displayName; };
@@ -353,7 +354,11 @@ async function maintain() {
   const rev = new Set(S.reversals.map(r => r.targetId));
   for (const v of S.votes) {
     if (!v.result?.passed) continue;
-    if (v.type === 'reverse_expense' && !rev.has(v.subject)) { const e = S.expenses.find(x => x.id === v.subject); if (e) await attempt(() => B.createReversal(hid, 'expense', e, v.id)); }
+    if (v.type === 'reverse_expense' && !rev.has(v.subject)) { const e = S.expenses.find(x => x.id === v.subject); if (e) { await attempt(() => B.createReversal(hid, 'expense', e, v.id)); rev.add(e.id); } }
+    if (v.type === 'objection' && S.objData.decisions[v.subject]?.upheld && !S.objData.withdrawals[v.subject]) { // upheld objection: compensating record linked to the original expense (nothing is edited or deleted)
+      const o = S.objData.list.find(x => x.id === v.subject), e = o && S.expenses.find(x => x.id === o.expenseId);
+      if (e && !rev.has(e.id)) { await attempt(() => B.createReversal(hid, 'expense', e, v.id, o.id)); rev.add(e.id); }
+    }
     if (v.type === 'reverse_settlement' && !rev.has(v.subject)) { const s = S.settlements.find(x => x.id === v.subject); if (s) await attempt(() => B.createReversal(hid, 'settlement', s, v.id)); }
     if (v.type === 'house_rule' && !S.rules.some(r => r.id === v.id)) await attempt(() => B.adoptRule(hid, v.id, v.payload.text));
   }
@@ -404,6 +409,13 @@ function voteLabel(v) {
 // ---------- views ----------
 function topBar() { return h('div', { class: 'row between' }, h('h1', {}, t('app')), h('div', { class: 'row' }, h('button', { class: 'ghost', onclick: () => { setLang(lang === 'en' ? 'es' : 'en'); render(); } }, t('lang')), h('button', { class: 'ghost', 'aria-label': t('theme'), onclick: () => setTheme(document.documentElement.dataset.theme !== 'dark') }, '◐'))); }
 function authView() {
+  if (S.authMode === 'reset') {
+    const rf = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { await B.resetPassword(new FormData(rf).get('email').trim()); S.msg = t('resetSent'); render(); }); } },
+      h('h2', {}, t('resetTitle')), field(t('email'), h('input', { id: 'rem', name: 'email', type: 'email', autocomplete: 'email', required: true })),
+      S.err && h('div', { class: 'err', role: 'alert' }, S.err), S.msg && h('div', { class: 'okmsg', id: 'resetmsg' }, S.msg),
+      h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('resetSend')), h('button', { type: 'button', class: 'ghost', onclick: () => go({ authMode: 'login', err: '', msg: '' }) }, t('backLogin'))));
+    return [topBar(), rf];
+  }
   const signup = S.authMode === 'signup';
   const f = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const d = new FormData(f), em = d.get('email').trim(), pw = d.get('password'); if (signup) await B.signUp(em, pw, d.get('name').trim() || em.split('@')[0]); else await B.signIn(em, pw); }); } },
     h('h2', {}, signup ? t('signup') : t('login')),
@@ -412,7 +424,8 @@ function authView() {
     field(t('password'), h('input', { id: 'pw', name: 'password', type: 'password', autocomplete: signup ? 'new-password' : 'current-password', required: true, minlength: 8 })),
     S.err && h('div', { class: 'err', role: 'alert' }, S.err),
     h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { type: 'submit' }, signup ? t('signup') : t('login')), h('button', { type: 'button', class: 'ghost', onclick: () => guarded(() => B.google()) }, t('google'))),
-    h('p', {}, h('button', { type: 'button', class: 'ghost', onclick: () => go({ authMode: signup ? 'login' : 'signup', err: '' }) }, signup ? t('login') : t('signup'))));
+    h('p', {}, h('button', { type: 'button', class: 'ghost', onclick: () => go({ authMode: signup ? 'login' : 'signup', err: '' }) }, signup ? t('login') : t('signup')),
+      !signup && h('button', { type: 'button', class: 'ghost', id: 'forgot', onclick: () => go({ authMode: 'reset', err: '', msg: '' }) }, t('forgot'))));
   return [topBar(), f];
 }
 function verifyView() {
@@ -444,10 +457,11 @@ function remindersView() {
   for (const s of S.settlements) if (s.to === me && !S.res[s.id]) items.push(`${t('remSettle')}: ${nameOf(s.from)} ${fmt(s.amount, S.hh.currency)}`);
   return h('div', { class: 'card' }, h('h2', {}, t('remind')), items.length ? items.map(x => h('div', {}, x)) : h('div', { class: 'muted' }, t('noRem')));
 }
+function greeting() { const hr = new Date(nowMs()).getHours(); return t(hr < 5 ? 'goodEvening' : hr < 12 ? 'goodMorning' : hr < 18 ? 'goodAfternoon' : 'goodEvening'); } // device-local time
 function dashboardView() {
   const net = ledgerNet(S), cur = S.hh.currency; for (const m of activeMembers()) net[m.uid] ??= 0;
   const tr = suggestTransfers(net), me = S.user.uid;
-  return h('div', {}, remindersView(), h('div', { class: 'card' }, h('h2', {}, t('balances')), h('p', { class: 'muted' }, `${t('owesNote')} ${t('balancesHere')}`),
+  return h('div', {}, h('h2', { id: 'greet' }, `${greeting()}, ${S.user.displayName || S.user.email.split('@')[0]}`), remindersView(), h('div', { class: 'card' }, h('h2', {}, t('balances')), h('p', { class: 'muted' }, `${t('owesNote')} ${t('balancesHere')}`),
     Object.entries(net).map(([u, v]) => h('div', { class: 'row between' }, h('span', {}, nameOf(u) + (u === me ? ` (${t('youAre')})` : '')), h('b', { class: v > 0 ? 'pos' : v < 0 ? 'neg' : '' }, fmt(v, cur))))),
     h('div', { class: 'card' }, h('h2', {}, t('suggested')), tr.length ? tr.map(x => h('div', { class: 'row between' }, h('span', {}, `${nameOf(x.from)} ${t('pays')} ${nameOf(x.to)}: `, h('b', {}, fmt(x.amount, cur))),
       x.from === me && h('button', { class: 'ghost', onclick: () => guarded(async () => { await B.recordSettlement(S.hid, x.to, x.amount, cur); S.msg = t('waitingPayee'); await reload(); }) }, t('recordPayment')))) : h('div', {}, t('allEven'))),
@@ -475,7 +489,7 @@ function expenseCard(e, rev) {
   const revForm = h('form', { onsubmit: ev => { ev.preventDefault(); guarded(async () => { await startVote('reverse_expense', e.id, e.id, { reason: needReason(new FormData(revForm).get('reason')) }); }, 're_' + e.id); } },
     h('label', {}, t('reversalReason')), h('textarea', { name: 'reason', rows: 2, maxlength: 500 }), errBox('re_' + e.id), h('button', { type: 'submit' }, t('requestReversal')));
   return h('div', { class: 'card', id: 'exp_' + e.id }, h('div', { class: 'row between' }, h('b', {}, e.description), h('b', {}, fmt(e.amount, e.currency))),
-    h('div', { class: 'row' }, reversed && h('span', { class: 'pill' }, t('reversedTag')), open && h('span', { class: 'pill' }, t('disputed'))),
+    h('div', { class: 'row' }, reversed && h('span', { class: 'pill' }, t('reversedTag') + (S.reversals.find(r => r.targetId === e.id)?.objectionId ? ' · ' + t('viaObjection') : '')), open && h('span', { class: 'pill' }, t('disputed'))),
     h('div', { class: 'muted' }, `${t('paidBy')}: ${nameOf(e.payerUid)}`), h('div', { class: 'muted' }, e.uids.map((u, i) => `${nameOf(u)} ${fmt(e.parts[i], e.currency)}`).join(' · ')),
     h('button', { class: 'ghost', onclick: ev => showProof(e, ev.target) }, t('viewProof')), h('div', { class: 'proofbox' }),
     objs.map(o => { const st = objStatus(o), ov = S.votes.find(v => v.type === 'objection' && v.subject === o.id), wd = S.objData.withdrawals[o.id];

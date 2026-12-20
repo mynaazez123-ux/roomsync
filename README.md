@@ -29,7 +29,7 @@ Rules tests (need Node 20+ and Java 21 and the Firebase emulator; use the demo p
     npx firebase emulators:exec --only firestore --project demo-roomsync "npm run test:emulator"
 
 Browser tests (headless Chrome, in-memory stand-in for Firebase): `python3 tests/e2e/e2e.py`.
-Status: Node unit tests and browser tests pass; the 133 emulator rules tests are **written but have never been run**, so the security rules are unverified, and the real Firebase adapter in `index.html` has never run against Firebase.
+Status: Node unit tests and browser tests pass; the 139 emulator rules tests are **written but have never been run**, so the security rules are unverified, and the real Firebase adapter in `index.html` has never run against Firebase.
 `package-lock.json` must be generated once on a computer with `npm install --package-lock-only` and committed, so `npm ci` works.
 
 ## Limits (honest)
