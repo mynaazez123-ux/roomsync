@@ -21,6 +21,8 @@ service cloud.firestore {
     // A vote that closed with passed == true, of the given type.
     function passedVote(hid, vid, type) { return get(votePath(hid, vid)).data.type == type && get(resultPath(hid, vid)).data.passed == true; }
     function reasonOk(p) { return p.get('reason', '') is string && p.get('reason', '').size() >= 10 && p.get('reason', '').size() <= 500; }
+    function invBefore(code) { return get(invPath(code)).data; }
+    function invAfter(code) { return getAfter(invPath(code)).data; }
     function involved(d) { return request.auth.uid in d.get('uids', []) || request.auth.uid == d.get('payerUid', '') || request.auth.uid == d.get('from', '') || request.auth.uid == d.get('to', ''); }
     function currencyOk(c) { return c in ['USD', 'EUR', 'GBP', 'CAD', 'AUD']; }  // 2-minor-unit currencies only (v1)
 
@@ -139,11 +141,14 @@ service cloud.firestore {
             ) || ( // joining by invite: valid, unrevoked, unexpired, not exhausted, counter bumped in same batch
               exists(hhPath(hid))
               && !(uid in get(hhPath(hid)).data.activeUids)
-              && get(invPath(request.resource.data.inviteCode)).data.householdId == hid
-              && get(invPath(request.resource.data.inviteCode)).data.revoked == false
-              && request.time < get(invPath(request.resource.data.inviteCode)).data.createdAt + duration.value(7, 'd')
-              && get(invPath(request.resource.data.inviteCode)).data.uses < get(invPath(request.resource.data.inviteCode)).data.maxUses
-              && getAfter(invPath(request.resource.data.inviteCode)).data.uses == get(invPath(request.resource.data.inviteCode)).data.uses + 1
+              && invBefore(request.resource.data.inviteCode).householdId == hid
+              && invBefore(request.resource.data.inviteCode).revoked == false
+              && request.time < invBefore(request.resource.data.inviteCode).createdAt + duration.value(7, 'd')
+              && invBefore(request.resource.data.inviteCode).uses < invBefore(request.resource.data.inviteCode).maxUses
+              // counter: post-write value (getAfter) must equal PRE-write value (get) + 1; nothing else on the invite may change
+              && invAfter(request.resource.data.inviteCode).uses == invBefore(request.resource.data.inviteCode).uses + 1
+              && invAfter(request.resource.data.inviteCode).maxUses == invBefore(request.resource.data.inviteCode).maxUses
+              && invAfter(request.resource.data.inviteCode).revoked == invBefore(request.resource.data.inviteCode).revoked
               && uid in getAfter(hhPath(hid)).data.activeUids
               && linked(hid, request.resource.data.auditSeq, 'member_joined', uid)
             ));
@@ -172,7 +177,7 @@ service cloud.firestore {
               'settlement_cancelled', 'settlement_rejected', 'settlement_reversed', 'rule_adopted', 'setting_changed']
           && request.resource.data.ref is string
           && request.resource.data.hash == hashing.sha256(request.resource.data.prevHash + '|' + string(request.resource.data.seq) + '|'
-               + request.resource.data.actor + '|' + request.resource.data.type + '|' + request.resource.data.ref).toHexString()
+               + request.resource.data.actor + '|' + request.resource.data.type + '|' + request.resource.data.ref).toHexString().lower()
           && getAfter(headPath(hid)).data.seq == request.resource.data.seq
           && getAfter(headPath(hid)).data.hash == request.resource.data.hash
           && (request.resource.data.seq == 1
@@ -244,8 +249,8 @@ service cloud.firestore {
       match /proofs/{pid} {
         allow read: if isActive(hid);
         allow create: if isActive(hid)
-          && request.resource.data.keys().hasOnly(['expenseId', 'kind', 'store', 'purchaseDate', 'amount', 'imageCount', 'createdBy'])
-          && request.resource.data.keys().hasAll(['expenseId', 'kind', 'store', 'purchaseDate', 'amount', 'imageCount', 'createdBy'])
+          && request.resource.data.keys().hasOnly(['expenseId', 'kind', 'store', 'purchaseDate', 'amount', 'imageCount', 'hashes', 'createdBy'])
+          && request.resource.data.keys().hasAll(['expenseId', 'kind', 'store', 'purchaseDate', 'amount', 'imageCount', 'hashes', 'createdBy'])
           && pid == 'p_' + request.resource.data.expenseId
           && request.resource.data.createdBy == request.auth.uid
           && request.resource.data.kind in ['stamped_receipt', 'official_receipt', 'electronic_payment']
@@ -254,6 +259,16 @@ service cloud.firestore {
           && request.resource.data.imageCount in [1, 2]
           && existsAfter(/databases/$(database)/documents/households/$(hid)/proofs/$(pid)/images/0)
           && (request.resource.data.imageCount == 1 || existsAfter(/databases/$(database)/documents/households/$(hid)/proofs/$(pid)/images/1))
+          // Duplicate-image guard: each image needs a create-only imgHashes/{sha256 of the ORIGINAL file} doc in the same batch.
+          // Create-only ids make a second use of the same hash fail. The rules cannot check that the hash really belongs to the image bytes.
+          && request.resource.data.hashes is list && request.resource.data.hashes.size() == request.resource.data.imageCount
+          && request.resource.data.hashes[0].matches('^[0-9a-f]{64}$')
+          && existsAfter(colPath(hid, 'imgHashes', request.resource.data.hashes[0]))
+          && getAfter(colPath(hid, 'imgHashes', request.resource.data.hashes[0])).data.expenseId == request.resource.data.expenseId
+          && (request.resource.data.imageCount == 1 || (
+                request.resource.data.hashes[1].matches('^[0-9a-f]{64}$') && request.resource.data.hashes[1] != request.resource.data.hashes[0]
+                && existsAfter(colPath(hid, 'imgHashes', request.resource.data.hashes[1]))
+                && getAfter(colPath(hid, 'imgHashes', request.resource.data.hashes[1])).data.expenseId == request.resource.data.expenseId))
           && getAfter(/databases/$(database)/documents/households/$(hid)/expenses/$(request.resource.data.expenseId)).data.amount == request.resource.data.amount;
         allow update, delete: if false;
 
@@ -272,6 +287,18 @@ service cloud.firestore {
         }
       }
 
+      // ----- exact-duplicate receipt image guard (id = sha256 hex of the original image file; create-only) -----
+      match /imgHashes/{hs} {
+        allow read: if isActive(hid);
+        allow create: if isActive(hid) && hs.matches('^[0-9a-f]{64}$')
+          && request.resource.data.keys().hasOnly(['expenseId', 'idx', 'createdBy'])
+          && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.idx in [0, 1]
+          && existsAfter(colPath(hid, 'proofs', 'p_' + request.resource.data.expenseId))
+          && getAfter(colPath(hid, 'proofs', 'p_' + request.resource.data.expenseId)).data.hashes[request.resource.data.idx] == hs;
+        allow update, delete: if false;
+      }
+
       // ----- one-time use marker for an approved large-expense vote -----
       match /voteUses/{vid} {
         allow read: if isActive(hid);
@@ -283,27 +310,38 @@ service cloud.firestore {
 
       // ----- votes: frozen eligible list, 48 h, tally counters moved with each ballot, result recorded after the deadline -----
       match /votes/{vid} {
+        // Recusal (approved): the expense recorder AND the payer (when different) are excluded for expense
+        // objections and expense reversals. Beneficiaries/co-participants are NOT excluded.
+        function recusedExpected(d) {
+          let ex = d.type == 'reverse_expense'
+            ? get(colPath(hid, 'expenses', d.subject)).data
+            : get(colPath(hid, 'expenses', get(colPath(hid, 'objections', d.subject)).data.expenseId)).data;
+          return ex.payerUid == ex.createdBy ? [ex.createdBy] : [ex.createdBy, ex.payerUid];
+        }
         function eligibleOk(d) {
           let act = get(hhPath(hid)).data.activeUids;
-          return (d.type in ['reverse_expense', 'objection'] && d.subjectOwner in act)
-            ? (d.eligible.size() == act.size() - 1 && !(d.subjectOwner in d.eligible))
-            : d.eligible.size() == act.size();
+          return d.recused is list && (
+            d.type in ['reverse_expense', 'objection']
+              ? (d.recused.size() == recusedExpected(d).size() && d.recused.hasAll(recusedExpected(d))
+                 && !d.eligible.hasAny(d.recused)
+                 && d.eligible.size() == act.size() - act.toSet().intersection(d.recused.toSet()).size())
+              : (d.recused.size() == 0 && d.eligible.size() == act.size()));
         }
         function subjectOk(d) {
           let p = d.payload;
           return (d.type == 'reverse_expense' && reasonOk(p) && exists(colPath(hid, 'expenses', d.subject))
                   && !exists(colPath(hid, 'reversals', 'rev_' + d.subject))
-                  && get(colPath(hid, 'expenses', d.subject)).data.createdBy == d.subjectOwner)
-            || (d.type == 'reverse_settlement' && reasonOk(p) && d.subjectOwner == ''
+                  )
+            || (d.type == 'reverse_settlement' && reasonOk(p)
                   && !exists(colPath(hid, 'reversals', 'rev_' + d.subject))
                   && get(colPath(hid, 'settleResolutions', d.subject)).data.status == 'confirmed')
             || (d.type == 'objection' && d.payload.keys().size() == 0
                   && !exists(colPath(hid, 'objWithdrawals', d.subject)) && !exists(colPath(hid, 'objDecisions', d.subject))
-                  && get(colPath(hid, 'objections', d.subject)).data.expenseOwner == d.subjectOwner)
-            || (d.type == 'house_rule' && d.subject == '' && d.subjectOwner == '' && p.get('text', '') is string && p.get('text', '').size() >= 1 && p.get('text', '').size() <= 500)
-            || (d.type == 'threshold' && d.subject == '' && d.subjectOwner == '' && p.get('value', -1) is int && p.get('value', -1) >= 0 && p.get('value', -1) < 1000000000000)
-            || (d.type == 'currency_change' && d.subject == '' && d.subjectOwner == '' && currencyOk(p.get('value', '')) && p.get('value', '') != get(hhPath(hid)).data.currency)
-            || (d.type == 'large_expense' && d.subject == '' && d.subjectOwner == '' && p.get('amount', -1) is int && p.get('amount', -1) > 0
+                  && exists(colPath(hid, 'objections', d.subject)))
+            || (d.type == 'house_rule' && d.subject == '' && p.get('text', '') is string && p.get('text', '').size() >= 1 && p.get('text', '').size() <= 500)
+            || (d.type == 'threshold' && d.subject == '' && p.get('value', -1) is int && p.get('value', -1) >= 0 && p.get('value', -1) < 1000000000000)
+            || (d.type == 'currency_change' && d.subject == '' && currencyOk(p.get('value', '')) && p.get('value', '') != get(hhPath(hid)).data.currency)
+            || (d.type == 'large_expense' && d.subject == '' && p.get('amount', -1) is int && p.get('amount', -1) > 0
                   && p.get('description', '') is string && p.get('description', '').size() >= 1 && p.get('description', '').size() <= 120);
         }
         function tallyOk(v0, v1, c, prev) {
@@ -318,8 +356,8 @@ service cloud.firestore {
         }
         allow read: if isActive(hid);
         allow create: if isActive(hid) && validId(vid)
-          && request.resource.data.keys().hasOnly(['type', 'subject', 'subjectOwner', 'payload', 'eligible', 'yes', 'no', 'abstain', 'proposedBy', 'openedAt', 'auditSeq'])
-          && request.resource.data.keys().hasAll(['type', 'subject', 'subjectOwner', 'payload', 'eligible', 'yes', 'no', 'abstain', 'proposedBy', 'openedAt', 'auditSeq'])
+          && request.resource.data.keys().hasOnly(['type', 'subject', 'recused', 'payload', 'eligible', 'yes', 'no', 'abstain', 'proposedBy', 'openedAt', 'auditSeq'])
+          && request.resource.data.keys().hasAll(['type', 'subject', 'recused', 'payload', 'eligible', 'yes', 'no', 'abstain', 'proposedBy', 'openedAt', 'auditSeq'])
           && request.resource.data.type in ['reverse_expense', 'reverse_settlement', 'objection', 'house_rule', 'threshold', 'currency_change', 'large_expense']
           && request.resource.data.proposedBy == request.auth.uid && request.resource.data.openedAt == request.time
           && request.resource.data.yes == 0 && request.resource.data.no == 0 && request.resource.data.abstain == 0

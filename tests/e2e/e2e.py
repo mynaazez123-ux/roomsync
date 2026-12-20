@@ -6,11 +6,14 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]; FAKE = (ROOT/'tests/e2e/fake
 results = []
 def check(name, cond, extra=''):
     results.append((name, bool(cond))); print(('PASS ' if cond else 'FAIL ') + name + (f'  [{extra}]' if extra and not cond else ''), flush=True)
-def png(w=1200, h=900):
-    random.seed(1); raw = b''.join(b'\x00' + bytes(random.randrange(256) for _ in range(w*3)) for _ in range(h))
+def png(w=1200, h=900, seed=1):
+    random.seed(seed); raw = b''.join(b'\x00' + bytes(random.randrange(256) for _ in range(w*3)) for _ in range(h))
     def ch(t, d): c = struct.pack('>I', len(d)) + t + d; return c + struct.pack('>I', zlib.crc32(t+d) & 0xffffffff)
     return b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + ch(b'IDAT', zlib.compress(raw, 1)) + ch(b'IEND', b'')
 IMG = ROOT/'tests/e2e/_receipt.png'; IMG.write_bytes(png())
+_ctr = [100]
+def uniq_img():
+    _ctr[0] += 1; p = ROOT/f'tests/e2e/_receipt_{_ctr[0]}.png'; p.write_bytes(png(500, 400, _ctr[0])); return p
 errors = []
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
@@ -27,11 +30,11 @@ with sync_playwright() as p:
     def advance(h=49): pg.evaluate(f"window.__RS_DB__.now += {h}*3600*1000"); pg.evaluate("window.__RS.reload()"); settle()
     def scard(txt): return pg.locator('[id^="set_"]', has_text=txt).last
     def card(txt): return pg.locator('#app .card', has_text=txt).last
-    def add_expense(desc, amount, exclude=(), payer=None):
+    def add_expense(desc, amount, exclude=(), payer=None, img=None):
         tab('Expenses'); pg.fill('input[name=desc]', desc); pg.fill('input[name=amount]', amount); pg.fill('input[name=store]', 'Shop')
         for u in exclude: pg.uncheck(f'input[name=u_{u}]')
         if payer: pg.select_option('select[name=payer]', payer)
-        pg.set_input_files('input[name=img0]', str(IMG)); pg.click('#saveexp'); settle()
+        pg.set_input_files('input[name=img0]', str(img or uniq_img())); pg.click('#saveexp'); settle()
     def net(): return pg.evaluate("window.__RS.ledgerNet(window.__RS.S)")
     def vote(label, choice): card(label).locator(f'button:text-is("{choice}")').first.click(); settle()
     def join_via(code, email, name):
@@ -58,7 +61,10 @@ with sync_playwright() as p:
     pg.fill('input[name=name]', 'Flat 4'); pg.select_option('select[name=currency]', 'USD'); pg.click('button:has-text("Create")'); pg.wait_for_selector('text=Balances')
     check('household created (USD)', S('hh.currency') == 'USD')
     more('Members'); pg.fill('input[name=uses]', '3'); pg.click('form button:has-text("New invite code")'); pg.wait_for_selector('#newcode'); code = pg.inner_text('#newcode'); check('invite code shown', len(code) >= 16)
-    add_expense('Groceries', '10.01'); check('expense saved', 'Groceries' in pg.inner_text('#app'))
+    add_expense('Groceries', '10.01', img=IMG); check('expense saved', 'Groceries' in pg.inner_text('#app'))
+    add_expense('Groceries again', '10.01', img=IMG); check('exact duplicate receipt image blocked in same household', 'already used' in pg.inner_text('#experr') and 'Groceries again' not in pg.evaluate("window.__RS.S.expenses.map(e=>e.description).join('|')"))
+    pg.click('#dupbtn'); pg.wait_for_selector('#dupview img.thumb'); check('original receipt offered for review', 'Groceries' in pg.inner_text('#dupview'))
+    pg.set_input_files('input[name=img0]', []); pg.fill('input[name=desc]', '')
     pg.fill('input[name=desc]', 'x'); pg.fill('input[name=amount]', '5'); pg.fill('input[name=store]', 's'); pg.click('#saveexp'); settle(); check('expense without proof refused inline, form kept', 'proof photo' in pg.inner_text('#experr') and pg.input_value('input[name=desc]') == 'x')
     pg.fill('input[name=amount]', '5.001'); pg.set_input_files('input[name=img0]', str(IMG)); pg.click('#saveexp'); settle(); check('3-decimal amount refused', '2 decimals' in pg.inner_text('#experr'))
     size = pg.evaluate("window.__RS_DB__.images[Object.keys(window.__RS_DB__.images)[0]][0].length"); check('stored image compressed to <= 900 KB', 0 < size <= 900*1024, size)
@@ -163,6 +169,22 @@ with sync_playwright() as p:
     more('Settings'); check('no obligations: deletion offered', pg.locator('#delbtn').count() == 1); pg.once('dialog', lambda d: d.accept()); pg.click('#delbtn'); pg.wait_for_selector('text=Log in', timeout=5000)
     check('account deleted and profile anonymized', pg.evaluate("window.__RS_DB__.profiles['u_erin'].email === null && window.__RS_DB__.members[Object.keys(window.__RS_DB__.hh).pop()][0].displayName === 'Former Member'"))
 
+    # ---------- recusal: recorder AND payer excluded; beneficiaries stay eligible (fresh household) ----------
+    for em, nm in [('dan@x.com', 'Dan')]: pg.evaluate(f"window.__RS_FAKE__.seedUser('{em}','{nm}')")
+    as_user('dan@x.com'); pg.fill('input[name=name]', 'Flat 9'); pg.click('button:has-text("Create")'); pg.wait_for_selector('text=Balances')
+    more('Members'); pg.fill('input[name=uses]', '3'); pg.click('form button:has-text("New invite code")'); pg.wait_for_selector('#newcode'); code2 = pg.inner_text('#newcode')
+    join_via(code2, 'eve@x.com', 'Eve'); join_via(code2, 'fay@x.com', 'Fay')
+    as_user('dan@x.com'); add_expense('Rent share', '30.00', payer='u_eve', img=IMG); check('same receipt image allowed in a DIFFERENT household', 'Rent share' in pg.inner_text('#app'))
+    add_expense('Rent again', '5.00', img=IMG); check('duplicate also blocked in this household', 'already used' in pg.inner_text('#experr')); pg.set_input_files('input[name=img0]', []); pg.fill('input[name=desc]', '')
+    as_user('fay@x.com'); tab('Expenses'); c = card('Rent share'); c.locator('summary:text-is("Object")').click(); c.locator('details:has(> summary:text-is("Object")) textarea').fill('The amount is not what I agreed to'); c.locator('button:text-is("File objection")').click(); settle()
+    card('Rent share').locator('button:text-is("Start vote on objection")').click(); settle(); tab('Votes')
+    check('objection vote: recorder (dan) AND payer (eve) recused; beneficiary fay eligible', sorted(S("votes[0].recused")) == ['u_dan', 'u_eve'] and S("votes[0].eligible") == ['u_fay'])
+    as_user('eve@x.com'); tab('Votes'); check('recused payer has no ballot buttons', card('Objection to expense').locator('button:text-is("Yes")').count() == 0 and 'recused' in card('Objection to expense').inner_text())
+    as_user('dan@x.com'); add_expense('Gas', '9.00', img=uniq_img())
+    as_user('fay@x.com'); tab('Expenses'); c = card('Gas'); c.locator('summary:text-is("Request reversal")').click(); c.locator('details:has(> summary:text-is("Request reversal")) textarea').fill('Wrong receipt, records a personal item'); c.locator('details:has(> summary:text-is("Request reversal")) button:text-is("Request reversal")').click(); settle(); tab('Votes')
+    check('reversal (recorder = payer = dan): only dan recused; eve and fay eligible', S("votes.find(v=>v.type==='reverse_expense').recused") == ['u_dan'] and sorted(S("votes.find(v=>v.type==='reverse_expense').eligible")) == ['u_eve', 'u_fay'], S("votes.map(v=>v.type+':'+v.recused+':'+v.eligible)"))
+    check('fake backend refuses a vote that wrongly excludes a beneficiary', pg.evaluate("(async()=>{try{const S=window.__RS.S; await window.__RS_FAKE__.openVote(S.hid,{type:'reverse_expense',subject:S.expenses.find(e=>e.description==='Gas').id,recused:['u_dan','u_eve'],payload:{reason:'Wrong receipt scanned'},eligible:['u_fay']}); return false}catch(e){return true}})()"))
+
     # ---------- history, i18n, theme, layout ----------
     as_user('alice@x.com'); more('History'); check('audit chain verifies and lists all operation types', 'Chain consistent' in pg.inner_text('#app') and all(x in pg.inner_text('#app') for x in ['Vote closed', 'Objection withdrawn', 'Expense reversed', 'Payment confirmed']))
     more('Settings'); pg.click('button:text-is("Español")'); check('Spanish', 'Más' in pg.inner_text('nav')); pg.click('button:text-is("Modo oscuro")'); check('dark mode', pg.evaluate("document.documentElement.dataset.theme") == 'dark')
@@ -172,4 +194,5 @@ with sync_playwright() as p:
     errs = [e for e in errors if 'gstatic' not in e and 'ERR_FAILED' not in e and 'Failed to load resource' not in e]; check('no uncaught page errors', not errs, errs[:3])
     b.close()
 IMG.unlink()
+for f in ROOT.glob('tests/e2e/_receipt_*.png'): f.unlink()
 fails = [n for n, ok in results if not ok]; print(f'\n{len(results)-len(fails)}/{len(results)} passed'); sys.exit(1 if fails else 0)

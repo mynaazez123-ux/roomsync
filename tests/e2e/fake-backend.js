@@ -1,7 +1,7 @@
 // In-memory stand-in for the Firebase adapter. It mirrors the adapter interface and re-implements the main rule checks
 // (deadlines, eligibility, tallies, one-way records) so the UI can be exercised. It does NOT prove the real Firestore rules.
 (() => {
-  const DB = window.__RS_DB__ = window.__RS_DB__ || { users: {}, profiles: {}, hh: {}, members: {}, invites: {}, expenses: {}, proofs: {}, images: {}, audit: {}, votes: {}, objections: {}, withdrawals: {}, decisions: {}, reversals: {}, settlements: {}, res: {}, rules: {}, tasks: {}, messages: {}, chatimg: {}, voteUses: {}, now: Date.parse('2026-12-20T10:00:00Z') };
+  const DB = window.__RS_DB__ = window.__RS_DB__ || { users: {}, profiles: {}, hh: {}, members: {}, invites: {}, expenses: {}, proofs: {}, images: {}, imgHashes: {}, audit: {}, votes: {}, objections: {}, withdrawals: {}, decisions: {}, reversals: {}, settlements: {}, res: {}, rules: {}, tasks: {}, messages: {}, chatimg: {}, voteUses: {}, now: Date.parse('2026-12-20T10:00:00Z') };
   window.__RS_NOW__ = () => DB.now;
   const cl = x => Array.isArray(x) ? x.map(o => ({ ...o })) : { ...x };
   let cur = null, cb = null, idn = 0; const ZERO = '0'.repeat(64), H48 = 48 * 3600 * 1000;
@@ -34,7 +34,10 @@
     async joinHousehold(code, displayName) { const i = DB.invites[code]; need(i && !i.revoked && i.uses < i.maxUses && DB.now - i.createdAt < 7 * 86400000); const hh = DB.hh[i.householdId]; need(!hh.activeUids.includes(cur.uid) && hh.activeUids.length < 8); i.uses++; hh.activeUids.push(cur.uid); const ex = DB.members[hh.id].find(m => m.uid === cur.uid); if (ex) ex.status = 'active'; else DB.members[hh.id].push({ id: cur.uid, uid: cur.uid, displayName, status: 'active' }); audit(hh.id, 'member_joined', cur.uid); return hh.id; },
     async leave(hid) { need(active(hid)); const hh = DB.hh[hid]; hh.activeUids = hh.activeUids.filter(u => u !== cur.uid); DB.members[hid].find(m => m.uid === cur.uid).status = 'left'; audit(hid, 'member_left', cur.uid); },
     async renameMe(hid, name) { DB.members[hid].find(m => m.uid === cur.uid).displayName = name; },
-    async addExpense(hid, eid, exp, proof, images) {
+    async findDuplicateImages(hid, hashes) { for (const hs of hashes) { const d = (DB.imgHashes[hid] || {})[hs]; if (d) return { hash: hs, expenseId: d.expenseId }; } return null; },
+    async addExpense(hid, eid, exp, proof, images, hashes) {
+      need(hashes && hashes.length === images.length && new Set(hashes).size === hashes.length); DB.imgHashes[hid] = DB.imgHashes[hid] || {}; need(hashes.every(x => !DB.imgHashes[hid][x])); // create-only id: duplicate refused
+      hashes.forEach((x, i) => { DB.imgHashes[hid][x] = { expenseId: eid, idx: i }; });
       need(active(hid)); need(exp.parts.reduce((a, b) => a + b, 0) === exp.amount); const th = DB.hh[hid].largeThreshold || 0;
       if (th > 0 && exp.amount > th) { const v = DB.votes[hid].find(x => x.id === exp.voteId); need(v && v.type === 'large_expense' && v.result?.passed && v.payload.amount === exp.amount && !DB.voteUses[exp.voteId]); DB.voteUses[exp.voteId] = eid; }
       col(DB.expenses, hid).push({ id: eid, ...exp, createdBy: cur.uid, createdAt: ts() }); DB.proofs[eid] = { ...proof, imageCount: images.length }; DB.images[eid] = images; audit(hid, 'expense_created', eid);
@@ -43,13 +46,15 @@
     async getProof(hid, eid) { return DB.proofs[eid]; }, async getImage(hid, eid, i) { return DB.images[eid][i]; },
     async listAudit(hid) { return cl(DB.audit[hid] || []); },
     async listVotes(hid) { return (DB.votes[hid] || []).map(v => ({ ...v, eligible: [...v.eligible], ballots: cl(v.ballots), result: v.result ? { ...v.result } : null })).sort((a, b) => b.openedAt.toMillis() - a.openedAt.toMillis()); },
-    async openVote(hid, { type, subject = '', subjectOwner = '', payload = {}, eligible }) {
-      need(active(hid)); const act = DB.hh[hid].activeUids, rec = ['reverse_expense', 'objection'].includes(type) && act.includes(subjectOwner);
-      need(rec ? (eligible.length === act.length - 1 && !eligible.includes(subjectOwner)) : eligible.length === act.length);
+    async openVote(hid, { type, subject = '', recused = [], payload = {}, eligible }) {
+      need(active(hid)); const act = DB.hh[hid].activeUids;
+      let expected = []; // mirrors rules recusedExpected(): recorder AND payer (when different); beneficiaries are not excluded
+      if (type === 'reverse_expense' || type === 'objection') { const exId = type === 'objection' ? DB.objections[hid].find(o => o.id === subject).expenseId : subject, ex = DB.expenses[hid].find(e => e.id === exId); expected = ex.payerUid === ex.createdBy ? [ex.createdBy] : [ex.createdBy, ex.payerUid]; }
+      need(recused.length === expected.length && expected.every(u => recused.includes(u)) && !eligible.some(u => recused.includes(u)) && eligible.length === act.filter(u => !recused.includes(u)).length && eligible.length >= 1 && eligible.every(u => act.includes(u)));
       if (type === 'objection') need(!DB.withdrawals[subject] && !DB.decisions[subject]);
       if (type === 'reverse_expense' || type === 'reverse_settlement') need(!(DB.reversals[hid] || []).some(r => r.targetId === subject) && (payload.reason || '').length >= 10);
       if (type === 'reverse_settlement') need(DB.res[subject]?.status === 'confirmed');
-      const v = { id: nid(), type, subject, subjectOwner, payload, eligible, yes: 0, no: 0, abstain: 0, proposedBy: cur.uid, openedAt: ts(), ballots: [], result: null }; col(DB.votes, hid).push(v); audit(hid, 'vote_opened', v.id); return v.id;
+      const v = { id: nid(), type, subject, recused, payload, eligible, yes: 0, no: 0, abstain: 0, proposedBy: cur.uid, openedAt: ts(), ballots: [], result: null }; col(DB.votes, hid).push(v); audit(hid, 'vote_opened', v.id); return v.id;
     },
     async castBallot(hid, vid, choice, prev) {
       const v = DB.votes[hid].find(x => x.id === vid); need(v.eligible.includes(cur.uid) && DB.now < v.openedAt.toMillis() + H48 && !v.result);

@@ -7,15 +7,15 @@ import { newEnv, as, seed, addAudit, bytes, HID, EID } from './helpers.mjs';
 
 let env; before(async () => { env = await newEnv(); }); after(async () => { await env.cleanup(); }); beforeEach(async () => { await env.clearFirestore(); });
 const H = p => `households/${HID}/${p}`, VID = 'vote_000000000000001', OID = 'obj_000000000000001', SID = 'set_000000000000001';
-const three = ['alice', 'bob', 'carol'], OLD = () => Timestamp.fromMillis(Date.now() - 49 * 3600e3), FRESH = () => Timestamp.now();
+const HX = i => String(i).repeat(64).slice(0, 64), three = ['alice', 'bob', 'carol'], OLD = () => Timestamp.fromMillis(Date.now() - 49 * 3600e3), FRESH = () => Timestamp.now();
 const put = (path, data) => env.withSecurityRulesDisabled(async c => { await setDoc(doc(c.firestore(), path), data); });
 async function seedExpense(over = {}) { await put(H(`expenses/${EID}`), { payerUid: 'alice', amount: 3000, uids: three, parts: [1000, 1000, 1000], splitType: 'equal', currency: 'USD', description: 'x', createdBy: 'alice', createdAt: Timestamp.now(), auditSeq: 1, proofId: 'p_' + EID, ...over }); }
 async function seedVote(over = {}, result = null) {
-  await put(H(`votes/${VID}`), { type: 'house_rule', subject: '', subjectOwner: '', payload: { text: 'No noise' }, eligible: three, yes: 0, no: 0, abstain: 0, proposedBy: 'alice', openedAt: FRESH(), auditSeq: 1, ...over });
+  await put(H(`votes/${VID}`), { type: 'house_rule', subject: '', recused: [], payload: { text: 'No noise' }, eligible: three, yes: 0, no: 0, abstain: 0, proposedBy: 'alice', openedAt: FRESH(), auditSeq: 1, ...over });
   if (result) await put(H(`votes/${VID}/result/final`), result);
 }
 const passedResult = { yes: 3, no: 0, abstain: 0, eligibleCount: 3, quorumMet: true, passed: true, closedBy: 'alice', at: Timestamp.now(), auditSeq: 1 };
-const openVoteBatch = (db, uid, data, seq = 2) => { const b = writeBatch(db); b.set(doc(db, H(`votes/${VID}`)), { subject: '', subjectOwner: '', payload: {}, yes: 0, no: 0, abstain: 0, proposedBy: uid, openedAt: serverTimestamp(), auditSeq: seq, ...data }); addAudit(b, db, HID, seq, 'h1', uid, 'vote_opened', VID); return b; };
+const openVoteBatch = (db, uid, data, seq = 2) => { const b = writeBatch(db); b.set(doc(db, H(`votes/${VID}`)), { subject: '', recused: [], payload: {}, yes: 0, no: 0, abstain: 0, proposedBy: uid, openedAt: serverTimestamp(), auditSeq: seq, ...data }); addAudit(b, db, HID, seq, 'h1', uid, 'vote_opened', VID); return b; };
 const ballotBatch = (db, uid, choice, { n = 1, prev } = {}) => { const b = writeBatch(db); b.set(doc(db, H(`votes/${VID}/ballots/${uid}_${n}`)), prev ? { voter: uid, choice, n, prevChoice: prev, at: serverTimestamp() } : { voter: uid, choice, n, at: serverTimestamp() });
   const upd = { [choice]: increment(1) }; if (prev) upd[prev] = increment(-1); b.update(doc(db, H(`votes/${VID}`)), upd); return b; };
 
@@ -25,12 +25,12 @@ test('VOT-02 eligible list missing a member denied', async () => { await seed(en
 test('VOT-03 non-member cannot open a vote', async () => { await seed(env, { uids: three }); await assertFails(openVoteBatch(as(env, 'mallory'), 'mallory', { type: 'house_rule', payload: { text: 'x' }, eligible: three }).commit()); });
 test('VOT-04 reversal vote must recuse the recorder; including the recorder denied', async () => {
   await seed(env, { uids: three }); await seedExpense();
-  const base = { type: 'reverse_expense', subject: EID, subjectOwner: 'alice', payload: { reason: 'Wrong receipt scanned' } };
+  const base = { type: 'reverse_expense', subject: EID, recused: ['alice'], payload: { reason: 'Wrong receipt scanned' } };
   await assertFails(openVoteBatch(as(env, 'bob'), 'bob', { ...base, eligible: three }).commit());
   await assertSucceeds(openVoteBatch(as(env, 'bob'), 'bob', { ...base, eligible: ['bob', 'carol'] }).commit());
 });
-test('VOT-05 reversal reason shorter than 10 characters denied', async () => { await seed(env, { uids: three }); await seedExpense(); await assertFails(openVoteBatch(as(env, 'bob'), 'bob', { type: 'reverse_expense', subject: EID, subjectOwner: 'alice', payload: { reason: 'short' }, eligible: ['bob', 'carol'] }).commit()); });
-test('VOT-06 vote opened without its audit entry denied', async () => { await seed(env, { uids: three }); const db = as(env, 'alice'), b = writeBatch(db); b.set(doc(db, H(`votes/${VID}`)), { type: 'house_rule', subject: '', subjectOwner: '', payload: { text: 'x' }, eligible: three, yes: 0, no: 0, abstain: 0, proposedBy: 'alice', openedAt: serverTimestamp(), auditSeq: 2 }); await assertFails(b.commit()); });
+test('VOT-05 reversal reason shorter than 10 characters denied', async () => { await seed(env, { uids: three }); await seedExpense(); await assertFails(openVoteBatch(as(env, 'bob'), 'bob', { type: 'reverse_expense', subject: EID, recused: ['alice'], payload: { reason: 'short' }, eligible: ['bob', 'carol'] }).commit()); });
+test('VOT-06 vote opened without its audit entry denied', async () => { await seed(env, { uids: three }); const db = as(env, 'alice'), b = writeBatch(db); b.set(doc(db, H(`votes/${VID}`)), { type: 'house_rule', subject: '', recused: [], payload: { text: 'x' }, eligible: three, yes: 0, no: 0, abstain: 0, proposedBy: 'alice', openedAt: serverTimestamp(), auditSeq: 2 }); await assertFails(b.commit()); });
 test('VOT-07 preset tally on creation denied', async () => { await seed(env, { uids: three }); await assertFails(openVoteBatch(as(env, 'alice'), 'alice', { type: 'house_rule', payload: { text: 'x' }, eligible: three, yes: 3 }).commit()); });
 
 // ----- ballots -----
@@ -54,7 +54,7 @@ test('VOT-14 original ballot cannot be edited or deleted', async () => {
 });
 test('VOT-15 ballot after 48 h denied (boundary: opened 49 h ago)', async () => { await seed(env, { uids: three }); await seedVote({ openedAt: OLD() }); await assertFails(ballotBatch(as(env, 'bob'), 'bob', 'yes').commit()); });
 test('VOT-16 voter not on the frozen eligible list denied', async () => { await seed(env, { uids: ['alice', 'bob', 'carol', 'dave'] }); await seedVote(); await assertFails(ballotBatch(as(env, 'dave'), 'dave', 'yes').commit()); });
-test('VOT-17 recused member cannot vote', async () => { await seed(env, { uids: three }); await seedVote({ type: 'reverse_expense', subject: EID, subjectOwner: 'alice', eligible: ['bob', 'carol'], payload: { reason: 'Wrong receipt scanned' } }); await assertFails(ballotBatch(as(env, 'alice'), 'alice', 'yes').commit()); });
+test('VOT-17 recused member cannot vote', async () => { await seed(env, { uids: three }); await seedVote({ type: 'reverse_expense', subject: EID, recused: ['alice'], eligible: ['bob', 'carol'], payload: { reason: 'Wrong receipt scanned' } }); await assertFails(ballotBatch(as(env, 'alice'), 'alice', 'yes').commit()); });
 test('VOT-18 voting as another member denied', async () => { await seed(env, { uids: three }); await seedVote(); const db = as(env, 'bob'), b = writeBatch(db); b.set(doc(db, H(`votes/${VID}/ballots/carol_1`)), { voter: 'carol', choice: 'yes', n: 1, at: serverTimestamp() }); b.update(doc(db, H(`votes/${VID}`)), { yes: increment(1) }); await assertFails(b.commit()); });
 
 // ----- result -----
@@ -89,23 +89,23 @@ test('OBW-03 only the objector can withdraw', async () => { await seed(env, { ui
 test('OBW-04 withdrawal after a decision denied', async () => { await seed(env, { uids: three }); await seedExpense(); await seedObj(); await put(H(`objDecisions/${OID}`), { voteId: VID, upheld: false, at: Timestamp.now() }); await assertFails(wdBatch(as(env, 'bob')).commit()); });
 test('OBW-05 second withdrawal denied; withdrawal cannot be deleted', async () => { await seed(env, { uids: three }); await seedExpense(); await seedObj(); await put(H(`objWithdrawals/${OID}`), { objector: 'bob', reason: 'I checked again, it is correct', at: Timestamp.now(), auditSeq: 1 }); await assertFails(wdBatch(as(env, 'bob')).commit()); await assertFails(deleteDoc(doc(as(env, 'bob'), H(`objWithdrawals/${OID}`)))); });
 test('OBW-06 withdrawal without its audit entry denied', async () => { await seed(env, { uids: three }); await seedExpense(); await seedObj(); const db = as(env, 'bob'), b = writeBatch(db); b.set(doc(db, H(`objWithdrawals/${OID}`)), { objector: 'bob', reason: 'I checked again, it is correct', at: serverTimestamp(), auditSeq: 2 }); await assertFails(b.commit()); });
-test('OBW-07 vote cannot be opened on a withdrawn objection', async () => { await seed(env, { uids: three }); await seedExpense(); await seedObj(); await put(H(`objWithdrawals/${OID}`), { objector: 'bob', reason: 'I checked again, it is correct', at: Timestamp.now(), auditSeq: 1 }); await assertFails(openVoteBatch(as(env, 'carol'), 'carol', { type: 'objection', subject: OID, subjectOwner: 'alice', payload: {}, eligible: ['bob', 'carol'] }).commit()); });
+test('OBW-07 vote cannot be opened on a withdrawn objection', async () => { await seed(env, { uids: three }); await seedExpense(); await seedObj(); await put(H(`objWithdrawals/${OID}`), { objector: 'bob', reason: 'I checked again, it is correct', at: Timestamp.now(), auditSeq: 1 }); await assertFails(openVoteBatch(as(env, 'carol'), 'carol', { type: 'objection', subject: OID, recused: ['alice'], payload: {}, eligible: ['bob', 'carol'] }).commit()); });
 test('OBW-08 decision for a withdrawn objection denied (withdraw-vs-decision race is UNVERIFIED under real concurrency)', async () => {
-  await seed(env, { uids: three }); await seedExpense(); await seedObj(); await seedVote({ type: 'objection', subject: OID, subjectOwner: 'alice', eligible: ['bob', 'carol'], yes: 2, openedAt: OLD(), payload: {} });
+  await seed(env, { uids: three }); await seedExpense(); await seedObj(); await seedVote({ type: 'objection', subject: OID, recused: ['alice'], eligible: ['bob', 'carol'], yes: 2, openedAt: OLD(), payload: {} });
   await put(H(`objWithdrawals/${OID}`), { objector: 'bob', reason: 'I checked again, it is correct', at: Timestamp.now(), auditSeq: 1 });
   const db = as(env, 'carol'), b = resultBatch(db, 'carol', { yes: 2, no: 0, abstain: 0, eligibleCount: 2, quorumMet: true, passed: true }); b.set(doc(db, H(`objDecisions/${OID}`)), { voteId: VID, upheld: true, at: serverTimestamp() }); await assertFails(b.commit());
 });
 
 // ----- reversals -----
 const revBatch = (db, uid, data = {}, seq = 2) => { const b = writeBatch(db); b.set(doc(db, H(`reversals/rev_${EID}`)), { kind: 'expense', targetId: EID, voteId: VID, payerUid: 'alice', amount: 3000, uids: three, parts: [1000, 1000, 1000], createdBy: uid, createdAt: serverTimestamp(), auditSeq: seq, ...data }); addAudit(b, db, HID, seq, 'h1', uid, 'expense_reversed', EID); return b; };
-const revVote = { type: 'reverse_expense', subject: EID, subjectOwner: 'alice', eligible: ['bob', 'carol'], yes: 2, openedAt: OLD(), payload: { reason: 'Wrong receipt scanned' } };
+const revVote = { type: 'reverse_expense', subject: EID, recused: ['alice'], eligible: ['bob', 'carol'], yes: 2, openedAt: OLD(), payload: { reason: 'Wrong receipt scanned' } };
 test('REV-01 reversal after a passed reverse_expense vote succeeds', async () => { await seed(env, { uids: three }); await seedExpense(); await seedVote(revVote, { ...passedResult, yes: 2, eligibleCount: 2 }); await assertSucceeds(revBatch(as(env, 'bob'), 'bob').commit()); });
 test('REV-02 reversal without a passed vote denied', async () => { await seed(env, { uids: three }); await seedExpense(); await seedVote(revVote); await assertFails(revBatch(as(env, 'bob'), 'bob').commit()); });
 test('REV-03 reversal with failed vote denied', async () => { await seed(env, { uids: three }); await seedExpense(); await seedVote(revVote, { ...passedResult, passed: false }); await assertFails(revBatch(as(env, 'bob'), 'bob').commit()); });
 test('REV-04 reversal whose amounts differ from the original denied', async () => { await seed(env, { uids: three }); await seedExpense(); await seedVote(revVote, passedResult); await assertFails(revBatch(as(env, 'bob'), 'bob', { amount: 1 }).commit()); await assertFails(revBatch(as(env, 'bob'), 'bob', { parts: [3000, 0, 0] }).commit()); });
 test('REV-05 second reversal of the same expense denied (derived id)', async () => { await seed(env, { uids: three }); await seedExpense(); await seedVote(revVote, passedResult); await put(H(`reversals/rev_${EID}`), { kind: 'expense', targetId: EID }); await assertFails(revBatch(as(env, 'bob'), 'bob').commit()); });
 test('REV-06 reversal cannot be edited or deleted; reversal id must be derived', async () => { await seed(env, { uids: three }); await seedExpense(); await put(H(`reversals/rev_${EID}`), { kind: 'expense', targetId: EID }); await assertFails(deleteDoc(doc(as(env, 'bob'), H(`reversals/rev_${EID}`)))); await assertFails(updateDoc(doc(as(env, 'bob'), H(`reversals/rev_${EID}`)), { amount: 1 })); });
-test('REV-07 vote for a different type cannot authorize a reversal', async () => { await seed(env, { uids: three }); await seedExpense(); await seedVote({ ...revVote, type: 'house_rule', subject: '', subjectOwner: '', eligible: three, payload: { text: 'x' } }, passedResult); await assertFails(revBatch(as(env, 'bob'), 'bob').commit()); });
+test('REV-07 vote for a different type cannot authorize a reversal', async () => { await seed(env, { uids: three }); await seedExpense(); await seedVote({ ...revVote, type: 'house_rule', subject: '', recused: [], eligible: three, payload: { text: 'x' } }, passedResult); await assertFails(revBatch(as(env, 'bob'), 'bob').commit()); });
 
 // ----- settlements -----
 const setBatch = (db, uid, data = {}, seq = 2) => { const b = writeBatch(db); b.set(doc(db, H(`settlements/${SID}`)), { from: uid, to: 'alice', amount: 1000, currency: 'USD', createdBy: uid, createdAt: serverTimestamp(), auditSeq: seq, ...data }); addAudit(b, db, HID, seq, 'h1', uid, 'settlement_recorded', SID); return b; };
@@ -129,7 +129,7 @@ test('SET-10 former member (left) can still record a payment', async () => {
 });
 test('REV-08 settlement reversal after passed vote on a confirmed payment', async () => {
   await seed(env, { uids: three }); await seedSet(); await put(H(`settleResolutions/${SID}`), { status: 'confirmed', by: 'alice' });
-  await seedVote({ type: 'reverse_settlement', subject: SID, subjectOwner: '', eligible: three, yes: 3, openedAt: OLD(), payload: { reason: 'Sent to the wrong person' } }, passedResult);
+  await seedVote({ type: 'reverse_settlement', subject: SID, recused: [], eligible: three, yes: 3, openedAt: OLD(), payload: { reason: 'Sent to the wrong person' } }, passedResult);
   const db = as(env, 'alice'), b = writeBatch(db); b.set(doc(db, H(`reversals/rev_${SID}`)), { kind: 'settlement', targetId: SID, voteId: VID, from: 'bob', to: 'alice', amount: 1000, createdBy: 'alice', createdAt: serverTimestamp(), auditSeq: 2 }); addAudit(b, db, HID, 2, 'h1', 'alice', 'settlement_reversed', SID); await assertSucceeds(b.commit());
 });
 
@@ -147,7 +147,7 @@ test('SETG-02 household name or activeUids cannot be changed by a member directl
 test('LRG-01 expense above threshold without an approved vote denied', async () => {
   await seed(env, { uids: three }); await env.withSecurityRulesDisabled(async c => { await updateDoc(doc(c.firestore(), `households/${HID}`), { largeThreshold: 2000 }); });
   const db = as(env, 'alice'), b = writeBatch(db); b.set(doc(db, H(`expenses/${EID}`)), { payerUid: 'alice', amount: 2500, uids: three, parts: [834, 833, 833], splitType: 'equal', currency: 'USD', description: 'TV', createdBy: 'alice', createdAt: serverTimestamp(), auditSeq: 2, proofId: 'p_' + EID });
-  b.set(doc(db, H(`proofs/p_${EID}`)), { expenseId: EID, kind: 'official_receipt', store: 'S', purchaseDate: '2026-12-20', amount: 2500, imageCount: 1, createdBy: 'alice' }); b.set(doc(db, H(`proofs/p_${EID}/images/0`)), { data: bytes(10), mime: 'image/jpeg' }); addAudit(b, db, HID, 2, 'h1', 'alice', 'expense_created', EID); await assertFails(b.commit());
+  b.set(doc(db, H(`proofs/p_${EID}`)), { expenseId: EID, kind: 'official_receipt', store: 'S', purchaseDate: '2026-12-20', amount: 2500, imageCount: 1, hashes: [HX(0)], createdBy: 'alice' }); b.set(doc(db, H(`imgHashes/${HX(0)}`)), { expenseId: EID, idx: 0, createdBy: 'alice' }); b.set(doc(db, H(`proofs/p_${EID}/images/0`)), { data: bytes(10), mime: 'image/jpeg' }); addAudit(b, db, HID, 2, 'h1', 'alice', 'expense_created', EID); await assertFails(b.commit());
 });
 
 // ----- tasks, chat -----
@@ -189,3 +189,36 @@ test('PRV-02 former member cannot read audit, votes, tasks or chat; can read mem
 test('PRV-03 a stranger cannot read any member or expense', async () => { await seed(env, { uids: three }); await seedExpense(); await assertFails(getDoc(doc(as(env, 'mallory'), H('members/alice')))); await assertFails(getDoc(doc(as(env, 'mallory'), H(`expenses/${EID}`)))); });
 test('PRV-04 query by involved former member (payerUid == self) is allowed', async () => { await seed(env, { uids: ['alice', 'bob'] }); await put(H('members/carol'), { uid: 'carol', displayName: 'C', status: 'left', joinedAt: Timestamp.now() }); await seedExpense({ payerUid: 'carol' }); await assertSucceeds(getDocs(query(collection(as(env, 'carol'), H('expenses')), where('payerUid', '==', 'carol')))); });
 test('ADV-02 chat/tasks/votes collections outside the model are denied', async () => { await seed(env, { uids: three }); await assertFails(setDoc(doc(as(env, 'alice'), H('shopping/x')), { a: 1 })); });
+
+// ----- recusal: recorder AND payer (when different); beneficiaries stay eligible -----
+const objOpen = (db, uid, data) => openVoteBatch(db, uid, { type: 'objection', subject: OID, payload: {}, ...data });
+test('RCS-01 payer differs from recorder: both must be recused (reversal)', async () => {
+  await seed(env, { uids: three }); await seedExpense({ payerUid: 'bob', createdBy: 'alice' });
+  const base = { type: 'reverse_expense', subject: EID, payload: { reason: 'Wrong receipt scanned' } };
+  await assertFails(openVoteBatch(as(env, 'carol'), 'carol', { ...base, recused: ['alice'], eligible: ['bob', 'carol'] }).commit());
+  await assertFails(openVoteBatch(as(env, 'carol'), 'carol', { ...base, recused: ['bob'], eligible: ['alice', 'carol'] }).commit());
+  await assertSucceeds(openVoteBatch(as(env, 'carol'), 'carol', { ...base, recused: ['alice', 'bob'], eligible: ['carol'] }).commit());
+});
+test('RCS-02 payer differs from recorder: both recused (objection)', async () => {
+  await seed(env, { uids: three }); await seedExpense({ payerUid: 'bob', createdBy: 'alice' }); await seedObj();
+  await assertFails(objOpen(as(env, 'carol'), 'carol', { recused: ['alice'], eligible: ['bob', 'carol'] }).commit());
+  await assertSucceeds(objOpen(as(env, 'carol'), 'carol', { recused: ['alice', 'bob'], eligible: ['carol'] }).commit());
+});
+test('RCS-03 beneficiary who only shares the expense is NOT recused (cannot be excluded)', async () => {
+  await seed(env, { uids: three }); await seedExpense({ payerUid: 'alice', createdBy: 'alice' });
+  const base = { type: 'reverse_expense', subject: EID, payload: { reason: 'Wrong receipt scanned' }, recused: ['alice'] };
+  await assertFails(openVoteBatch(as(env, 'bob'), 'bob', { ...base, eligible: ['bob'] }).commit()); // carol (beneficiary) wrongly excluded
+  await assertSucceeds(openVoteBatch(as(env, 'bob'), 'bob', { ...base, eligible: ['bob', 'carol'] }).commit());
+});
+test('RCS-04 recused list may not be invented for other vote types', async () => {
+  await seed(env, { uids: three }); await assertFails(openVoteBatch(as(env, 'alice'), 'alice', { type: 'house_rule', payload: { text: 'Quiet' }, recused: ['bob'], eligible: ['alice', 'carol'] }).commit());
+});
+test('RCS-05 recused payer cannot cast a ballot', async () => {
+  await seed(env, { uids: three }); await seedExpense({ payerUid: 'bob', createdBy: 'alice' });
+  await seedVote({ type: 'reverse_expense', subject: EID, recused: ['alice', 'bob'], eligible: ['carol'], payload: { reason: 'Wrong receipt scanned' } });
+  await assertFails(ballotBatch(as(env, 'bob'), 'bob', 'yes').commit()); await assertSucceeds(ballotBatch(as(env, 'carol'), 'carol', 'yes').commit());
+});
+test('RCS-06 recorder and payer are the only members: vote cannot open (no eligible voters)', async () => {
+  await seed(env, { uids: ['alice', 'bob'] }); await seedExpense({ payerUid: 'bob', createdBy: 'alice' });
+  await assertFails(openVoteBatch(as(env, 'alice'), 'alice', { type: 'reverse_expense', subject: EID, payload: { reason: 'Wrong receipt scanned' }, recused: ['alice', 'bob'], eligible: [] }).commit());
+});

@@ -77,7 +77,7 @@ const T = {
 
 let lang = 'en';
 const t = k => T[lang][k] ?? T.en[k] ?? k;
-Object.assign(T.en, {
+Object.assign(T.en, { dupImage:'This exact receipt image was already used in this household. It cannot be submitted again.', viewOriginal:'View the original receipt', noVoters:'No one is left to vote: the recorder and the payer are both excluded and no other member is eligible.', dupSame:'The same image was selected twice.',
  more:'More', votes:'Votes', tasks:'Tasks', chat:'Chat', money:'Money', rules:'House rules', menuTitle:'More', back:'Back',
  newProposal:'New proposal', pType:'Type', p_house_rule:'House rule', p_threshold:'Large-expense threshold', p_currency_change:'Change currency', p_large_expense:'Approve a large expense', p_reverse_expense:'Reverse expense', p_reverse_settlement:'Reverse payment', p_objection:'Objection to expense',
  ruleText:'Rule text', thresholdVal:'Threshold amount (0 = off)', newCurrency:'New currency', amountLbl:'Amount', openVote:'Open vote', votingOpen:'Open until', closing:'Deadline passed: result is recorded the next time someone opens the app', passed:'Passed', failed:'Did not pass', quorumNo:'no quorum',
@@ -91,7 +91,7 @@ Object.assign(T.en, {
  deleteAcct:'Delete my account', blocked:'Cannot delete yet. Settle first:', bal:'non-zero balance', pendS:'a pending payment', openV:'an open vote involving you', openO:'an open objection involving you', deleteConfirm:'Anonymize your profile and delete your login? Financial records stay under your internal ID only.', deleted:'Account deleted.', recent:'Recent login needed: log in again, then retry.',
  formerTitle:'You left this household', formerNote:'You see only records that involve you. Balances stay and can still be settled.', startOther:'Start or join another household', openFormer:'Open former household', largeOn:'Large-expense threshold', off:'off', currencyNow:'Currency',
  a_vote_opened:'Vote opened', a_vote_closed:'Vote closed', a_objection_filed:'Objection filed', a_objection_withdrawn:'Objection withdrawn', a_expense_reversed:'Expense reversed', a_settlement_recorded:'Payment recorded', a_settlement_confirmed:'Payment confirmed', a_settlement_cancelled:'Payment cancelled', a_settlement_rejected:'Payment rejected', a_settlement_reversed:'Payment reversed', a_rule_adopted:'House rule adopted', a_setting_changed:'Setting changed', amountAbove:'Amount' });
-Object.assign(T.es, {
+Object.assign(T.es, { dupImage:'Esta imagen exacta del recibo ya se usó en este hogar. No se puede enviar de nuevo.', viewOriginal:'Ver el recibo original', noVoters:'Nadie puede votar: quien registró el gasto y quien pagó quedan excluidos y no hay otro miembro elegible.', dupSame:'Se seleccionó dos veces la misma imagen.',
  more:'Más', votes:'Votos', tasks:'Tareas', chat:'Chat', money:'Dinero', rules:'Reglas de la casa', menuTitle:'Más', back:'Atrás',
  newProposal:'Nueva propuesta', pType:'Tipo', p_house_rule:'Regla de la casa', p_threshold:'Umbral de gasto grande', p_currency_change:'Cambiar moneda', p_large_expense:'Aprobar un gasto grande', p_reverse_expense:'Revertir gasto', p_reverse_settlement:'Revertir pago', p_objection:'Objeción a un gasto',
  ruleText:'Texto de la regla', thresholdVal:'Importe del umbral (0 = desactivado)', newCurrency:'Nueva moneda', amountLbl:'Importe', openVote:'Abrir votación', votingOpen:'Abierta hasta', closing:'Plazo cumplido: el resultado se registra la próxima vez que alguien abra la app', passed:'Aprobada', failed:'No aprobada', quorumNo:'sin quórum',
@@ -223,10 +223,12 @@ async function realBackend() {
     },
     async leave(hid) { const u = uidNow(); await audited(hid, (b, seq, prev) => { b.update(D(`households/${hid}/members/${u}`), { status: 'left', leftAt: ts(), auditSeq: seq }); b.update(D(`households/${hid}`), { activeUids: F.arrayRemove(u) }); addAudit(b, hid, seq, prev, 'member_left', u); }); },
     async renameMe(hid, name) { await F.updateDoc(D(`households/${hid}/members/${uidNow()}`), { displayName: name }); },
-    async addExpense(hid, eid, exp, proof, images) {
+    async findDuplicateImages(hid, hashes) { for (const hs of hashes) { const sn = await F.getDoc(D(`households/${hid}/imgHashes/${hs}`)); if (sn.exists()) return { hash: hs, expenseId: sn.data().expenseId }; } return null; },
+    async addExpense(hid, eid, exp, proof, images, hashes) {
       await audited(hid, (b, seq, prev) => {
         b.set(D(`households/${hid}/expenses/${eid}`), { ...exp, createdBy: uidNow(), createdAt: ts(), auditSeq: seq, proofId: 'p_' + eid });
-        b.set(D(`households/${hid}/proofs/p_${eid}`), { expenseId: eid, ...proof, amount: exp.amount, imageCount: images.length, createdBy: uidNow() });
+        b.set(D(`households/${hid}/proofs/p_${eid}`), { expenseId: eid, ...proof, amount: exp.amount, imageCount: images.length, hashes, createdBy: uidNow() });
+        hashes.forEach((hs, i) => b.set(D(`households/${hid}/imgHashes/${hs}`), { expenseId: eid, idx: i, createdBy: uidNow() }));
         images.forEach((im, i) => b.set(D(`households/${hid}/proofs/p_${eid}/images/${i}`), { data: F.Bytes.fromUint8Array(im), mime: 'image/jpeg' }));
         if (exp.voteId) b.set(D(`households/${hid}/voteUses/${exp.voteId}`), { expenseId: eid });
         addAudit(b, hid, seq, prev, 'expense_created', eid);
@@ -258,8 +260,8 @@ async function realBackend() {
       await Promise.all(vs.map(async v => { v.ballots = toList(await F.getDocs(F.collection(db, `households/${hid}/votes/${v.id}/ballots`))); const r = await F.getDoc(D(`households/${hid}/votes/${v.id}/result/final`)); v.result = r.exists() ? r.data() : null; }));
       return vs.sort((a, b) => msOf(b.openedAt) - msOf(a.openedAt));
     },
-    async openVote(hid, { type, subject = '', subjectOwner = '', payload = {}, eligible }) {
-      const vid = rid(20); await audited(hid, (b, seq, prev) => { b.set(D(`households/${hid}/votes/${vid}`), { type, subject, subjectOwner, payload, eligible, yes: 0, no: 0, abstain: 0, proposedBy: uidNow(), openedAt: ts(), auditSeq: seq }); addAudit(b, hid, seq, prev, 'vote_opened', vid); }); return vid;
+    async openVote(hid, { type, subject = '', recused = [], payload = {}, eligible }) {
+      const vid = rid(20); await audited(hid, (b, seq, prev) => { b.set(D(`households/${hid}/votes/${vid}`), { type, subject, recused, payload, eligible, yes: 0, no: 0, abstain: 0, proposedBy: uidNow(), openedAt: ts(), auditSeq: seq }); addAudit(b, hid, seq, prev, 'vote_opened', vid); }); return vid;
     },
     async castBallot(hid, vid, choice, prevChoice) {
       const u = uidNow(), n = prevChoice ? 2 : 1, b = F.writeBatch(db);
@@ -371,10 +373,15 @@ async function loadHousehold() {
   await refreshData(); go({ screen: S.former ? 'former' : 'main' });
 }
 async function reload() { await refreshData(); render(); }
-async function startVote(type, subject, subjectOwner, payload) {
-  const act = activeMembers().map(m => m.uid), recuse = RECUSAL_TYPES.includes(type), eligible = recuse && act.includes(subjectOwner) ? act.filter(u => u !== subjectOwner) : act;
-  if (!eligible.length) throw new AppError('errGeneric');
-  await B.openVote(S.hid, { type, subject, subjectOwner: recuse ? subjectOwner : '', payload, eligible }); await reload();
+// Recusal (approved): for expense objections and expense reversals the expense recorder AND the payer (when different) are excluded.
+// Other participants/beneficiaries of the expense stay eligible.
+function recusedFor(expense) { return expense.payerUid === expense.createdBy ? [expense.createdBy] : [expense.createdBy, expense.payerUid]; }
+async function startVote(type, subject, expenseId, payload) {
+  const act = activeMembers().map(m => m.uid), recuse = RECUSAL_TYPES.includes(type);
+  const ex = recuse ? S.expenses.find(e => e.id === expenseId) : null; if (recuse && !ex) throw new AppError('errGeneric');
+  const recused = recuse ? recusedFor(ex) : [], eligible = act.filter(u => !recused.includes(u));
+  if (!eligible.length) throw new AppError('noVoters');
+  await B.openVote(S.hid, { type, subject, recused, payload, eligible }); await reload();
 }
 const expenseById = id => S.expenses.find(e => e.id === id);
 const objStatus = o => S.objData.withdrawals[o.id] ? 'withdrawn' : S.objData.decisions[o.id] ? (S.objData.decisions[o.id].upheld ? 'upheld' : 'rejected') : 'open';
@@ -465,7 +472,7 @@ function expenseCard(e, rev) {
   const revVote = S.votes.find(v => v.type === 'reverse_expense' && v.subject === e.id && voteIsOpen(v));
   const objForm = h('form', { onsubmit: ev => { ev.preventDefault(); guarded(async () => { await B.fileObjection(S.hid, e, needReason(new FormData(objForm).get('reason'))); await reload(); }, 'oe_' + e.id); } },
     h('label', {}, t('objReason')), h('textarea', { name: 'reason', rows: 2, maxlength: 500 }), errBox('oe_' + e.id), h('button', { type: 'submit' }, t('fileObj')));
-  const revForm = h('form', { onsubmit: ev => { ev.preventDefault(); guarded(async () => { await startVote('reverse_expense', e.id, e.createdBy, { reason: needReason(new FormData(revForm).get('reason')) }); }, 're_' + e.id); } },
+  const revForm = h('form', { onsubmit: ev => { ev.preventDefault(); guarded(async () => { await startVote('reverse_expense', e.id, e.id, { reason: needReason(new FormData(revForm).get('reason')) }); }, 're_' + e.id); } },
     h('label', {}, t('reversalReason')), h('textarea', { name: 'reason', rows: 2, maxlength: 500 }), errBox('re_' + e.id), h('button', { type: 'submit' }, t('requestReversal')));
   return h('div', { class: 'card', id: 'exp_' + e.id }, h('div', { class: 'row between' }, h('b', {}, e.description), h('b', {}, fmt(e.amount, e.currency))),
     h('div', { class: 'row' }, reversed && h('span', { class: 'pill' }, t('reversedTag')), open && h('span', { class: 'pill' }, t('disputed'))),
@@ -476,7 +483,7 @@ function expenseCard(e, rev) {
       const stLabel = { open: 'objOpen', withdrawn: 'objWithdrawn', upheld: 'objUpheld', rejected: 'objRejected' }[st];
       return h('div', { class: 'card' }, h('div', { class: 'muted' }, `${t('objections')}: ${nameOf(o.objector)} · ${t(stLabel)}`), h('div', {}, o.reason),
         wd && h('div', { class: 'muted' }, `${t('withdraw')}: ${wd.reason}`),
-        st === 'open' && !ov && h('button', { class: 'ghost', onclick: () => guarded(() => startVote('objection', o.id, o.expenseOwner, {})) }, t('startObjVote')),
+        st === 'open' && !ov && h('button', { class: 'ghost', onclick: () => guarded(() => startVote('objection', o.id, o.expenseId, {})) }, t('startObjVote')),
         st === 'open' && o.objector === me && h('details', {}, h('summary', {}, t('withdraw')), wf)); }),
     !reversed && h('details', {}, h('summary', {}, t('object')), objForm), !reversed && !revVote && h('details', {}, h('summary', {}, t('requestReversal')), revForm));
 }
@@ -485,6 +492,13 @@ async function showProof(e, btn) {
   try { const p = await B.getProof(S.hid, e.id); if (!p) return; box.append(h('div', { class: 'muted' }, `${p.store} · ${p.purchaseDate} · ${p.kind}`));
     for (let i = 0; i < p.imageCount; i++) { const bytes = await B.getImage(S.hid, e.id, i); if (bytes) box.append(h('img', { class: 'thumb', alt: t('proofOf'), src: URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })) })); } }
   catch (er) { S.err = errText(er); render(); } finally { btn.disabled = false; }
+}
+async function fileHash(file) { const buf = await file.arrayBuffer(); return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf)), x => x.toString(16).padStart(2, '0')).join(''); }
+// Exact duplicate of an earlier receipt image in this household: blocked; the original receipt is offered for review.
+function showDuplicate(dup) {
+  const box = document.getElementById('experr'), sb = document.getElementById('saveexp'); if (sb) { sb.disabled = false; sb.textContent = t('save'); }
+  const orig = S.expenses.find(e => e.id === dup.expenseId), out = h('div', { id: 'dupview' });
+  box.replaceChildren(t('dupImage'), ' ', orig && h('button', { type: 'button', class: 'ghost', id: 'dupbtn', onclick: ev => { const wrap = h('div', {}, h('button', { type: 'button', style: 'display:none' }), h('div', { class: 'proofbox' })); out.replaceChildren(h('div', { class: 'muted' }, `${orig.description} · ${nameOf(orig.payerUid)} · ${fmt(orig.amount, orig.currency)}`), wrap); showProof(orig, wrap.firstChild); } }, t('viewOriginal')), out);
 }
 async function submitExpense(f) {
   const d = new FormData(f), cur = S.hh.currency, amount = parseMinor(d.get('amount')), active = activeMembers();
@@ -496,10 +510,14 @@ async function submitExpense(f) {
   let voteId; const th = S.hh.largeThreshold || 0;
   if (th > 0 && amount > th) { const used = new Set(S.expenses.map(e => e.voteId).filter(Boolean)); const v = S.votes.find(x => x.type === 'large_expense' && x.result?.passed && x.payload.amount === amount && !used.has(x.id)); if (!v) throw new AppError('needLargeVote'); voteId = v.id; }
   document.getElementById('saveexp').textContent = t('saving'); document.getElementById('saveexp').disabled = true;
+  const hashes = []; for (const x of files) hashes.push(await fileHash(x));
+  if (new Set(hashes).size !== hashes.length) throw new AppError('dupSame');
+  const dup = await B.findDuplicateImages(S.hid, hashes);
+  if (dup) { showDuplicate(dup); return; }
   const images = []; for (const x of files) images.push(await compressImage(x));
   if (!checkImages(images).ok) throw new AppError('imgTooBig');
   const exp = { payerUid: d.get('payer'), amount, uids, parts, splitType: d.get('mode') === 'equal' ? 'equal' : 'custom', currency: cur, description: d.get('desc').trim() }; if (voteId) exp.voteId = voteId;
-  await B.addExpense(S.hid, eid, exp, { kind: d.get('kind'), store: d.get('store').trim(), purchaseDate: d.get('pdate') }, images);
+  await B.addExpense(S.hid, eid, exp, { kind: d.get('kind'), store: d.get('store').trim(), purchaseDate: d.get('pdate') }, images, hashes);
   S.msg = t('e_created'); await reload();
 }
 function votesView() {
@@ -526,7 +544,7 @@ function voteCard(v) {
   const status = voided ? t('voidedWd') : v.result ? (v.result.passed ? t('passed') : `${t('failed')}${v.result.quorumMet ? '' : ' (' + t('quorumNo') + ')'}`) : open ? `${t('votingOpen')} ${new Date(msOf(v.openedAt) + VOTE_MS).toLocaleString(lang)}` : t('closing');
   return h('div', { class: 'card', id: 'vote_' + v.id }, h('b', {}, voteLabel(v)), v.payload?.reason && h('div', { class: 'muted' }, v.payload.reason), h('div', { class: 'muted' }, `${t('tallyLine').replace('{y}', v.yes).replace('{n}', v.no).replace('{a}', v.abstain).replace('{e}', v.eligible.length)}`),
     h('div', { class: v.result?.passed ? 'okmsg' : 'muted' }, status),
-    !v.eligible.includes(me) && h('div', { class: 'muted' }, RECUSAL_TYPES.includes(v.type) && v.subjectOwner === me ? t('recused') : t('notEligible')),
+    !v.eligible.includes(me) && h('div', { class: 'muted' }, RECUSAL_TYPES.includes(v.type) && (v.recused || []).includes(me) ? t('recused') : t('notEligible')),
     open && !voided && eligible && (!cur ? h('div', { class: 'row' }, ['yes', 'no', 'abstain'].map(c => btn(c, null))) : h('div', {}, h('div', { class: 'muted' }, `${t('yourVote')}: ${t(cur.choice)}`), mine.length === 1 && h('div', { class: 'row' }, h('span', { class: 'muted' }, t('changeVote')), ['yes', 'no', 'abstain'].filter(c => c !== cur.choice).map(c => btn(c, cur.choice))))),
     errBox('ve_' + v.id));
 }
