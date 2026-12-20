@@ -28,10 +28,9 @@ service cloud.firestore {
 
     // The audit entry created in the SAME batch must match this operation.
     function linked(hid, seq, type, ref) {
-      return seq is int && seq >= 1 && existsAfter(auditPath(hid, seq))
-        && getAfter(auditPath(hid, seq)).data.type == type
-        && getAfter(auditPath(hid, seq)).data.ref == ref
-        && getAfter(auditPath(hid, seq)).data.actor == request.auth.uid;
+      // one document lookup: a missing audit entry makes getAfter() fail, which denies the write
+      let a = getAfter(auditPath(hid, seq)).data;
+      return seq is int && seq >= 1 && a.type == type && a.ref == ref && a.actor == request.auth.uid;
     }
 
     // ---------- users ----------
@@ -318,14 +317,19 @@ service cloud.firestore {
             : get(colPath(hid, 'expenses', get(colPath(hid, 'objections', d.subject)).data.expenseId)).data;
           return ex.payerUid == ex.createdBy ? [ex.createdBy] : [ex.createdBy, ex.payerUid];
         }
-        function eligibleOk(d) {
+        // Expense votes: recusal list must match exactly; eligible = active members minus recused. (let r: one set of lookups)
+        function eligibleExpense(d) {
+          let r = recusedExpected(d);
           let act = get(hhPath(hid)).data.activeUids;
+          return d.recused.size() == r.size() && d.recused.hasAll(r)
+            && !d.eligible.hasAny(d.recused)
+            && d.eligible.size() == act.size() - act.toSet().intersection(d.recused.toSet()).size();
+        }
+        function eligibleOk(d) {
           return d.recused is list && (
             d.type in ['reverse_expense', 'objection']
-              ? (d.recused.size() == recusedExpected(d).size() && d.recused.hasAll(recusedExpected(d))
-                 && !d.eligible.hasAny(d.recused)
-                 && d.eligible.size() == act.size() - act.toSet().intersection(d.recused.toSet()).size())
-              : (d.recused.size() == 0 && d.eligible.size() == act.size()));
+              ? eligibleExpense(d)
+              : (d.recused.size() == 0 && d.eligible.size() == get(hhPath(hid)).data.activeUids.size()));
         }
         function subjectOk(d) {
           let p = d.payload;
