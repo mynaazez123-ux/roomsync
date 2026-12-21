@@ -1,0 +1,91 @@
+name: Emulator rules tests
+
+# Runs the Firestore rules tests inside the LOCAL Firebase Emulator only (project id demo-roomsync).
+# Never connects to the real Firebase project, uses no secrets and no service account, and deploys nothing.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - next
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emulator-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    if: github.ref == 'refs/heads/next'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GCLOUD_PROJECT: demo-roomsync
+      FIREBASE_CLI_DISABLE_UPDATE_CHECK: 'true'
+      CI: 'true'
+    steps:
+      - name: Get source code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java (Firestore emulator needs a JRE)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Create lockfile if the repository has none (does not change the repo)
+        run: |
+          if [ ! -f package-lock.json ]; then
+            echo "::warning::package-lock.json is not in the repository. Generating one for this run from the exact pinned versions in package.json; download it from the artifacts and commit it."
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          fi
+
+      - name: Install dependencies from the lockfile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Node unit tests (no emulator)
+        run: npm test
+
+      - name: Cache Firebase emulator download
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('package.json') }}
+
+      - name: Firestore emulator + all rules tests (demo-roomsync)
+        run: |
+          mkdir -p ci-out
+          set +e
+          npx --no-install firebase emulators:exec \
+            --config tests/ci/firebase.emulator.json --only firestore --project demo-roomsync \
+            "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=ci-out/emulator-junit.xml tests/rules/*.test.mjs" \
+            2>&1 | tee ci-out/emulator-run.log
+          rc=${PIPESTATUS[0]}
+          echo "exit=$rc" | tee -a ci-out/emulator-run.log
+          exit $rc
+
+      - name: Summarize results (fails if fewer than 143 tests ran)
+        if: always()
+        run: node tests/ci/summarize.mjs ci-out/emulator-junit.xml 143
+
+      - name: Collect emulator logs and generated lockfile
+        if: always()
+        run: |
+          cp firestore-debug.log ci-out/ 2>/dev/null || true
+          cp package-lock.json ci-out/generated-package-lock.json 2>/dev/null || true
+
+      - name: Upload results and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-test-results
+          path: ci-out/
+          if-no-files-found: warn
