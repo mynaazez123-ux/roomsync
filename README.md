@@ -37,3 +37,6 @@ No rate limiting; the Firebase project owner and service accounts bypass rules; 
 
 ## Working from Android
 Edit or upload files in the GitHub app or github.com with the branch selector set to `next` before committing.
+
+## Adapter check (added)
+`python3 tests/adapter/adapter.py` runs the REAL Firebase adapter from `index.html` against an in-memory stand-in for the SDK and checks every written document against the key lists in `firestore.rules`. It is not the emulator, does not evaluate rule logic, and is not real Firebase.

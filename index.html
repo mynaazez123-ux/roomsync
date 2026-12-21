@@ -661,7 +661,7 @@ function render() {
 (async function boot() {
   setLang(store.get('rs.lang') || (navigator.language || 'en').slice(0, 2));
   setTheme((store.get('rs.theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark');
-  window.__RS = { parseMinor, splitEqual, balances, ledgerNet, tallyResult, suggestTransfers, auditHash, verifyChain, checkImages, estimateDocBytes, sha256Hex, fmt, safeUrl, dueState, reload, S }; // read-only helpers for tests
+  window.__RS = { parseMinor, splitEqual, balances, ledgerNet, tallyResult, suggestTransfers, auditHash, verifyChain, checkImages, estimateDocBytes, sha256Hex, fmt, safeUrl, dueState, reload, S, getB: () => B }; // read-only helpers for tests
   render();
   try { B = window.__RS_FAKE__ || await realBackend(); } catch (e) { S.err = errText(e); return go({ screen: 'auth' }); }
   B.onAuth(async u => {
