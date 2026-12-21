@@ -30,6 +30,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Guard - this workflow must never touch the real Firebase project
+        run: |
+          if grep -n "roomiesync-[0-9]" .github/workflows/emulator-tests.yml tests/ci/* tests/rules/*; then echo "::error::real project id referenced in emulator test files"; exit 1; fi
+          if grep -n "secrets\." .github/workflows/emulator-tests.yml; then echo "::error::emulator workflow must not use secrets"; exit 1; fi
+          test -z "${GOOGLE_APPLICATION_CREDENTIALS:-}" && test -z "${FIREBASE_TOKEN:-}" || { echo "::error::credentials present in environment"; exit 1; }
+          echo "OK: project is demo-roomsync (emulator), no secrets, no credentials."
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
