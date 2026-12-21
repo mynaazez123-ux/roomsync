@@ -26,6 +26,24 @@
     else if (op === 'set') { store.set(path, resolve(old, data)); }
     else if (op === 'update') { if (old === undefined) throw fail('not-found', 'update of missing doc ' + path); const nd = resolve(old, data); checkKeys(path, nd, old, false); store.set(path, nd); }
     else if (op === 'delete') store.delete(path); };
+
+  // Mirrors the rules' linked(hid, auditSeq, type, ref): the audit entry named by auditSeq must exist in the SAME batch with the expected type/ref/actor,
+  // and the chain head must move to exactly that entry (seq+1, matching hash, prevHash = previous head).
+  const LINK = {
+    'invites': (id, d, op) => [op === 'set' ? 'invite_created' : 'invite_revoked', id], 'households': (id, d) => ['setting_changed', d.settingVoteId],
+    'households/members': (id, d, op) => [op === 'set' ? 'member_joined' : 'member_left', id], 'households/expenses': id => ['expense_created', id],
+    'households/votes': id => ['vote_opened', id], 'households/votes/result': (id, d, op, p) => ['vote_closed', p.split('/')[3]], 'households/objections': id => ['objection_filed', id],
+    'households/objWithdrawals': id => ['objection_withdrawn', id], 'households/reversals': (id, d) => [d.kind === 'expense' ? 'expense_reversed' : 'settlement_reversed', d.targetId],
+    'households/settlements': id => ['settlement_recorded', id], 'households/settleResolutions': (id, d) => ['settlement_' + d.status, id], 'households/houseRules': id => ['rule_adopted', id] };
+  function auditLinks(ops) {
+    const touched = new Set(); const uid = authState.current && authState.current.uid;
+    for (const [op, p, d] of ops) { if (op === 'delete' || !d || d.auditSeq === undefined) continue; const key = specKey(p), f = LINK[key]; if (!f) throw fail('permission-denied', 'AUDITLINK no mapping for ' + key); const hid = key === 'invites' ? store.get(p).householdId : p.split('/')[1]; const [type, ref] = f(p.split('/').pop(), d, op, p); const a = store.get('households/' + hid + '/audit/' + d.auditSeq);
+      if (!a) throw fail('permission-denied', 'AUDITLINK missing audit ' + d.auditSeq + ' for ' + p); if (a.type !== type || a.ref !== ref || a.actor !== uid) throw fail('permission-denied', 'AUDITLINK mismatch ' + p + ' want ' + type + '/' + ref + ' got ' + a.type + '/' + a.ref); touched.add(hid); }
+    for (const [op, p] of ops) { const m = p.match(/^households\/([^/]+)\/audit\//); if (m) touched.add(m[1]); }
+    for (const hid of touched) { const head = store.get('households/' + hid + '/meta/auditHead'); const seqs = colDocs('households/' + hid + '/audit').map(k => store.get(k)).sort((x, y) => x.seq - y.seq);
+      if (!head || !seqs.length) throw fail('permission-denied', 'AUDIT head/entries missing ' + hid); const last = seqs[seqs.length - 1];
+      if (head.seq !== last.seq || head.hash !== last.hash) throw fail('permission-denied', 'AUDIT head does not match last entry'); seqs.forEach((e, i) => { if (e.seq !== i + 1 || (i > 0 && e.prevHash !== seqs[i - 1].hash)) throw fail('permission-denied', 'AUDIT chain broken at ' + e.seq); }); }
+  }
   window.__FS__ = { store, log, authState, setClock: n => { clock = n; }, verify: email => { authState.users[email].emailVerified = true; } };
   window.__FS_MODS__ = {
     app: { initializeApp: c => ({ c }) },
@@ -47,7 +65,7 @@
       getDoc: async r => { log.push('get ' + r.path); return snap(r.path, store.get(r.path)); },
       getDocs: async q => { let docs = colDocs(q.col).map(p => snap(p, store.get(p))); for (const c of (q.cs || [])) { if (c.t === 'w') docs = docs.filter(s => { const x = s.data()[c.f]; return c.op === '==' ? x === c.v : c.op === 'array-contains' ? (x || []).includes(c.v) : false; }); } for (const c of (q.cs || [])) { if (c.t === 'o') docs.sort((a, b) => ((a.data()[c.f]?.toMillis?.() || 0) - (b.data()[c.f]?.toMillis?.() || 0)) * (c.d === 'desc' ? -1 : 1)); if (c.t === 'l') docs = docs.slice(0, c.n); } return { docs }; },
       setDoc: async (r, d, o) => write('set', r.path, d, o), updateDoc: async (r, d) => write('update', r.path, d), deleteDoc: async r => write('delete', r.path),
-      writeBatch: () => { const ops = []; return { set: (r, d, o) => { ops.push(['set', r.path, d, o]); }, update: (r, d) => { ops.push(['update', r.path, d]); }, delete: r => { ops.push(['delete', r.path]); }, commit: async () => { const backup = new Map(store); try { ops.forEach(([op, p, d, o]) => write(op, p, d, o)); } catch (e) { store.clear(); backup.forEach((v, k) => store.set(k, v)); throw e; } } }; },
+      writeBatch: () => { const ops = []; return { set: (r, d, o) => { ops.push(['set', r.path, d, o]); }, update: (r, d) => { ops.push(['update', r.path, d]); }, delete: r => { ops.push(['delete', r.path]); }, commit: async () => { const backup = new Map(store); try { ops.forEach(([op, p, d, o]) => write(op, p, d, o)); auditLinks(ops); } catch (e) { store.clear(); backup.forEach((v, k) => store.set(k, v)); throw e; } } }; },
     },
   };
 })();

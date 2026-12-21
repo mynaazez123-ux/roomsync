@@ -246,6 +246,14 @@ test('IMG-05 image cannot be added or replaced after the expense exists', async 
 });
 
 // ---------- misc ----------
+test('USR-02 profile merge-written in the SAME batch as household creation is allowed and links to that household', async () => {
+  const db = as(env, 'alice'); const { b } = foundBatch(db, 'alice'); b.set(doc(db, 'users/alice'), { uid: 'alice', name: 'Mena', email: 'a@x.com', lang: 'en', householdId: HID }, { merge: true });
+  await assertSucceeds(b.commit()); const snap = await assertSucceeds(getDoc(doc(as(env, 'alice'), 'users/alice'))); if (snap.data().householdId !== HID) throw new Error('profile not linked');
+});
+test('USR-03 a batch that tries to write SOMEONE ELSE\'s profile together with household creation is denied (whole batch fails)', async () => {
+  const db = as(env, 'alice'); const { b } = foundBatch(db, 'alice'); b.set(doc(db, 'users/bob'), { uid: 'bob', householdId: HID }, { merge: true }); await assertFails(b.commit());
+});
+test('USR-04 profile cannot be created with a different uid field', async () => { await assertFails(setDoc(doc(as(env, 'alice'), 'users/alice'), { uid: 'bob', name: 'x' })); });
 test('USR-01 users can read/write only their own profile', async () => {
   await assertSucceeds(setDoc(doc(as(env, 'alice'), 'users/alice'), { uid: 'alice', name: 'A' }));
   await assertFails(setDoc(doc(as(env, 'alice'), 'users/bob'), { uid: 'bob', name: 'B' }));

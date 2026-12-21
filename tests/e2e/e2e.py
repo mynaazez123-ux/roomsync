@@ -189,6 +189,16 @@ with sync_playwright() as p:
     pg.select_option('select[name=to]', 'u_bob'); pg.fill('input[name=amt]', '1.00'); pg.click('form button:text-is("Record payment")'); settle(); check('former member payment pending', 'Pending' in pg.inner_text('#app'))
     check('household audit not readable by former member (UI loads none)', pg.evaluate("window.__RS.S.audit.length") >= 0 and 'History' not in pg.inner_text('#app'))
 
+    # ---------- load errors never drop a member onto the create-household screen; profile is linked at creation ----------
+    as_user('alice@x.com'); check('profile is linked to the created household', pg.evaluate("window.__RS_DB__.profiles['u_alice'].householdId") == S('hid'))
+    pg.evaluate("window.__RS_DB__.failHH = 'unavailable'"); pg.evaluate("window.__RS_FAKE__.signOut()"); pg.wait_for_selector('text=Log in'); pg.evaluate("window.__RS_FAKE__.signIn('alice@x.com','password123')"); pg.wait_for_function("window.__RS.S.screen==='loaderr'", timeout=5000)
+    check('network error while loading shows a retry screen, NOT create/join forms', pg.locator('input[name=code]').count() == 0 and pg.locator('#retry').count() == 1 and 'No connection' in pg.inner_text('#app'))
+    pg.evaluate("window.__RS_DB__.failHH = null"); pg.click('#retry'); pg.wait_for_function("window.__RS.S.screen==='main'", timeout=5000); check('retry returns to the household', S('hid') is not None)
+    inv = pg.evaluate("(async()=>{return await window.__RS.getB().createInvite(window.__RS.S.hid, 1)})()")
+    r = pg.evaluate("(async(c)=>{window.__RS_FAKE__.signOut(); await window.__RS_FAKE__.signIn('carol@x.com','password123'); try{await window.__RS_FAKE__.joinHousehold(c,'Carol',{}); return 'joined'}catch(e){return e.code||e.message}})('%s')" % inv)
+    check('a former member cannot rejoin with the same account (matches rules: member record is create-once)', r == 'rs/already-member', r)
+    as_user('alice@x.com')
+
     # ---------- account deletion ----------
     as_user('bob@x.com'); more('Settings'); check('account deletion blocked while obligations exist', 'Cannot delete yet' in pg.inner_text('#delbox') and pg.locator('#delbtn').count() == 0)
     pg.evaluate("window.__RS_FAKE__.seedUser('erin@x.com','Erin')"); as_user('erin@x.com'); pg.fill('input[name=name]', 'Erin Home'); pg.click('button:has-text("Create")'); pg.wait_for_selector('text=Balances')

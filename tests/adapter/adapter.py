@@ -53,7 +53,8 @@ with sync_playwright() as p:
     r = A("const c = await B.createInvite(hid, 2); return c;"); code = r; check('invite created', len(code) >= 16)
     pg.evaluate("window.__RS.getB().signOut()"); W()
     pg.evaluate("window.__RS.getB().signUp('bob@x.com','password123','Bob')"); W(); pg.evaluate("window.__FS__.verify('bob@x.com')")
-    ok = pg.evaluate("(async()=>{const B=window.__RS.getB(); return await B.joinHousehold('%s','Bob')})()" % code); check('Bob joins with invite (member + invite counter + household update + audit)', ok == hid)
+    ok = pg.evaluate("(async()=>{const B=window.__RS.getB(); return await B.joinHousehold('%s','Bob',{name:'Bob',email:'bob@x.com',lang:'en'})})()" % code); check('Bob joins with invite (member + invite counter + household update + audit)', ok == hid)
+    check('profile linked to the household in the SAME batch as create (Alice) and join (Bob)', pg.evaluate("[window.__FS__.store.get('users/uid_alice'), window.__FS__.store.get('users/uid_bob')].map(u=>u&&u.householdId)") == [hid, hid])
     check('invite use counter incremented to 1', pg.evaluate("[...window.__FS__.store].find(([k])=>k.startsWith('invites/'))[1].uses") == 1)
     bob = 'uid_bob'; alice = 'uid_alice'
     exp = "{payerUid:'%s',amount:3000,uids:['%s','%s'],parts:[1500,1500],splitType:'equal',currency:'USD',description:'Groceries'}"
@@ -82,7 +83,10 @@ with sync_playwright() as p:
     check('settlement, resolution, house rule, tasks, chat (text/link/image) all accepted', pg.evaluate("[...window.__FS__.store.keys()].some(k=>k.includes('/settleResolutions/'))") and pg.evaluate("[...window.__FS__.store.keys()].filter(k=>k.includes('/messages/')).length") == 4)
     # leave + former-member reads + deletion
     pg.evaluate("window.__RS.getB().signOut()"); W(); pg.evaluate("window.__RS.getB().signIn('bob@x.com','password123')"); W()
+    inv2 = A("return await B.createInvite(hid, 1)")
     A("await B.leave(hid); return 1"); check('Bob leaves (member update + household arrayRemove + audit)', pg.evaluate("window.__FS__.store.get('households/%s').activeUids.join()" % hid) == alice)
+    rj = pg.evaluate("(async()=>{try{await window.__RS.getB().joinHousehold('%s','Bob',{}); return 'joined'}catch(e){return e.code}})()" % inv2)
+    check('a FORMER member cannot rejoin (adapter guard; rules would also refuse the second create)', rj == 'rs/already-member', rj)
     led = A("return await B.loadLedger(hid,'uid_bob',true)"); check('former-member ledger queries run (array-contains / == filters)', len(led['expenses']) >= 1 and len(led['settlements']) == 1)
     A("await B.deleteAccount(hid); return 1"); check('account deletion anonymizes the member record', pg.evaluate("window.__FS__.store.get('households/%s/members/uid_bob').displayName" % hid) == 'Former Member')
     # audit chain written by the real adapter verifies with the app's own verifier
@@ -92,6 +96,18 @@ with sync_playwright() as p:
     check('app renders main screen after all operations (maintain() ran)', pg.evaluate("window.__RS.S.screen") == 'main')
     bad = pg.evaluate("(async()=>{try{const m=window.__FS_MODS__.fs; await m.setDoc(m.doc({}, 'households/%s/tasks/zz'),{title:'x',assignee:'a',status:'open',createdBy:'a',createdAt:1,sneaky:1}); return 'accepted'}catch(e){return e.code}})()" % hid)
     check('negative control: the key-list checker rejects an extra field', bad == 'permission-denied', bad)
+    refs = set(json.load(open('/tmp/rule_fields.json'))) if pathlib.Path('/tmp/rule_fields.json').exists() else set()
+    written = set(pg.evaluate("[...new Set([...window.__FS__.store.values()].flatMap(d=>Object.keys(d)))]"))
+    unknown = sorted(refs - written)
+    print('INFO fields referenced by rules but not written in this scenario:', unknown)
+    mis = pg.evaluate("(async()=>{try{const m=window.__FS_MODS__.fs, st=window.__FS__.store; const k=[...st.keys()].find(x=>x.includes('/settlements/')); const d={...st.get(k), auditSeq:1}; const b=m.writeBatch(); b.set(m.doc({}, k.replace(/settlements\\/.*/, 'settlements/zzzz')), d); await b.commit(); return 'accepted'}catch(e){return e.message}})()")
+    check('negative control: a record pointing at the WRONG audit entry is rejected', mis.startswith('AUDITLINK'), mis)
+    A("await B.castBallot(hid, window.__L, 'abstain', 'yes'); return 1")
+    check('ballot change writes ballot _2 with prevChoice and moves the tally', pg.evaluate("[...window.__FS__.store.entries()].some(([k,v])=>k.endsWith('_2') && v.prevChoice==='yes' && v.choice==='abstain')"))
+    import hashlib
+    z = '0'*64; exp_h = hashlib.sha256(f'{z}|7|uid_x|expense_created|e1'.encode()).hexdigest()
+    check("app's audit hash equals sha256(prev|seq|actor|type|ref) as written in the rules (lowercase hex; same string the rules build)", pg.evaluate("window.__RS.auditHash('%s',7,'uid_x','expense_created','e1')" % z) == exp_h)
+    check('rules use hashing.sha256(...).toHexString().lower() (documented: sha256 -> Bytes; Bytes#toHexString) - COMPILE NOT TESTED', 'hashing.sha256(' in text and '.toHexString().lower()' in text)
     check('no NOSPEC (every written path has a rules key list)', not [l for l in pg.evaluate("window.__FS__.log") if l.startswith('NOSPEC')], [l for l in pg.evaluate("window.__FS__.log") if l.startswith('NOSPEC')][:6])
     check('no page errors', not errors, errors[:3])
     b.close()

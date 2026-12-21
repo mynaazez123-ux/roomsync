@@ -77,7 +77,7 @@ const T = {
 
 let lang = 'en';
 const t = k => T[lang][k] ?? T.en[k] ?? k;
-Object.assign(T.en, { viaObjection:'objection upheld', forgot:'Forgot password?', resetTitle:'Reset password', resetSend:'Send reset link', resetSent:'If an account exists for this email, a reset link has been sent. Check your inbox and spam folder.', backLogin:'Back to log in', goodMorning:'Good morning', goodAfternoon:'Good afternoon', goodEvening:'Good evening', dupImage:'This exact receipt image was already used in this household. It cannot be submitted again.', viewOriginal:'View the original receipt', noVoters:'No one is left to vote: the recorder and the payer are both excluded and no other member is eligible.', dupSame:'The same image was selected twice.',
+Object.assign(T.en, { badCode:'This invite code is not valid.', alreadyMember:'This account was already a member of that household. A former member cannot rejoin with the same account.', errNetwork:'No connection to the server. Check your internet and try again.', loadErr:'Could not load your household', retry:'Try again', viaObjection:'objection upheld', forgot:'Forgot password?', resetTitle:'Reset password', resetSend:'Send reset link', resetSent:'If an account exists for this email, a reset link has been sent. Check your inbox and spam folder.', backLogin:'Back to log in', goodMorning:'Good morning', goodAfternoon:'Good afternoon', goodEvening:'Good evening', dupImage:'This exact receipt image was already used in this household. It cannot be submitted again.', viewOriginal:'View the original receipt', noVoters:'No one is left to vote: the recorder and the payer are both excluded and no other member is eligible.', dupSame:'The same image was selected twice.',
  more:'More', votes:'Votes', tasks:'Tasks', chat:'Chat', money:'Money', rules:'House rules', menuTitle:'More', back:'Back',
  newProposal:'New proposal', pType:'Type', p_house_rule:'House rule', p_threshold:'Large-expense threshold', p_currency_change:'Change currency', p_large_expense:'Approve a large expense', p_reverse_expense:'Reverse expense', p_reverse_settlement:'Reverse payment', p_objection:'Objection to expense',
  ruleText:'Rule text', thresholdVal:'Threshold amount (0 = off)', newCurrency:'New currency', amountLbl:'Amount', openVote:'Open vote', votingOpen:'Open until', closing:'Deadline passed: result is recorded the next time someone opens the app', passed:'Passed', failed:'Did not pass', quorumNo:'no quorum',
@@ -91,7 +91,7 @@ Object.assign(T.en, { viaObjection:'objection upheld', forgot:'Forgot password?'
  deleteAcct:'Delete my account', blocked:'Cannot delete yet. Settle first:', bal:'non-zero balance', pendS:'a pending payment', openV:'an open vote involving you', openO:'an open objection involving you', deleteConfirm:'Anonymize your profile and delete your login? Financial records stay under your internal ID only.', deleted:'Account deleted.', recent:'Recent login needed: log in again, then retry.',
  formerTitle:'You left this household', formerNote:'You see only records that involve you. Balances stay and can still be settled.', startOther:'Start or join another household', openFormer:'Open former household', largeOn:'Large-expense threshold', off:'off', currencyNow:'Currency',
  a_vote_opened:'Vote opened', a_vote_closed:'Vote closed', a_objection_filed:'Objection filed', a_objection_withdrawn:'Objection withdrawn', a_expense_reversed:'Expense reversed', a_settlement_recorded:'Payment recorded', a_settlement_confirmed:'Payment confirmed', a_settlement_cancelled:'Payment cancelled', a_settlement_rejected:'Payment rejected', a_settlement_reversed:'Payment reversed', a_rule_adopted:'House rule adopted', a_setting_changed:'Setting changed', amountAbove:'Amount' });
-Object.assign(T.es, { viaObjection:'objeción aceptada', forgot:'¿Olvidaste tu contraseña?', resetTitle:'Restablecer contraseña', resetSend:'Enviar enlace', resetSent:'Si existe una cuenta con este correo, se envió un enlace de restablecimiento. Revisa tu bandeja y el spam.', backLogin:'Volver a iniciar sesión', goodMorning:'Buenos días', goodAfternoon:'Buenas tardes', goodEvening:'Buenas noches', dupImage:'Esta imagen exacta del recibo ya se usó en este hogar. No se puede enviar de nuevo.', viewOriginal:'Ver el recibo original', noVoters:'Nadie puede votar: quien registró el gasto y quien pagó quedan excluidos y no hay otro miembro elegible.', dupSame:'Se seleccionó dos veces la misma imagen.',
+Object.assign(T.es, { badCode:'Este código de invitación no es válido.', alreadyMember:'Esta cuenta ya fue miembro de ese hogar. Un ex miembro no puede volver con la misma cuenta.', errNetwork:'Sin conexión con el servidor. Revisa tu internet e inténtalo de nuevo.', loadErr:'No se pudo cargar tu hogar', retry:'Reintentar', viaObjection:'objeción aceptada', forgot:'¿Olvidaste tu contraseña?', resetTitle:'Restablecer contraseña', resetSend:'Enviar enlace', resetSent:'Si existe una cuenta con este correo, se envió un enlace de restablecimiento. Revisa tu bandeja y el spam.', backLogin:'Volver a iniciar sesión', goodMorning:'Buenos días', goodAfternoon:'Buenas tardes', goodEvening:'Buenas noches', dupImage:'Esta imagen exacta del recibo ya se usó en este hogar. No se puede enviar de nuevo.', viewOriginal:'Ver el recibo original', noVoters:'Nadie puede votar: quien registró el gasto y quien pagó quedan excluidos y no hay otro miembro elegible.', dupSame:'Se seleccionó dos veces la misma imagen.',
  more:'Más', votes:'Votos', tasks:'Tareas', chat:'Chat', money:'Dinero', rules:'Reglas de la casa', menuTitle:'Más', back:'Atrás',
  newProposal:'Nueva propuesta', pType:'Tipo', p_house_rule:'Regla de la casa', p_threshold:'Umbral de gasto grande', p_currency_change:'Cambiar moneda', p_large_expense:'Aprobar un gasto grande', p_reverse_expense:'Revertir gasto', p_reverse_settlement:'Revertir pago', p_objection:'Objeción a un gasto',
  ruleText:'Texto de la regla', thresholdVal:'Importe del umbral (0 = desactivado)', newCurrency:'Nueva moneda', amountLbl:'Importe', openVote:'Abrir votación', votingOpen:'Abierta hasta', closing:'Plazo cumplido: el resultado se registra la próxima vez que alguien abra la app', passed:'Aprobada', failed:'No aprobada', quorumNo:'sin quórum',
@@ -202,22 +202,27 @@ async function realBackend() {
     async reloadUser() { await auth.currentUser.reload(); return userOf(auth.currentUser); },
     async getProfile(uid) { const s = await F.getDoc(D(`users/${uid}`)); return s.exists() ? s.data() : null; },
     async setProfile(uid, data) { await F.setDoc(D(`users/${uid}`), { uid, ...data }, { merge: true }); },
-    async createHousehold({ hid, name, currency, displayName }) {
+    async createHousehold({ hid, name, currency, displayName, profile }) {
       const u = uidNow(), b = F.writeBatch(db), hash = auditHash(ZERO, 1, u, 'household_created', hid);
       b.set(D(`households/${hid}`), { name, currency, createdBy: u, createdAt: ts(), activeUids: [u], memberCap: MAX_MEMBERS });
       b.set(D(`households/${hid}/members/${u}`), { uid: u, displayName, status: 'active', joinedAt: ts() });
       b.set(D(`households/${hid}/audit/1`), { seq: 1, prevHash: ZERO, hash, actor: u, type: 'household_created', ref: hid, at: ts() });
-      b.set(D(`households/${hid}/meta/auditHead`), { seq: 1, hash }); await b.commit();
+      b.set(D(`households/${hid}/meta/auditHead`), { seq: 1, hash });
+      if (profile) b.set(D(`users/${u}`), { uid: u, ...profile, householdId: hid }, { merge: true }); // profile is linked to THIS household in the same atomic commit
+      await b.commit();
     },
     async getHousehold(hid) { const s = await F.getDoc(D(`households/${hid}`)); return s.exists() ? { id: s.id, ...s.data() } : null; },
     async listMembers(hid) { return toList(await F.getDocs(F.collection(db, `households/${hid}/members`))); },
     async getInvite(code) { const s = await F.getDoc(D(`invites/${code}`)); return s.exists() ? { id: s.id, ...s.data() } : null; },
     async createInvite(hid, maxUses) { const code = rid(24); await audited(hid, (b, seq, prev) => { b.set(D(`invites/${code}`), { householdId: hid, createdBy: uidNow(), createdAt: ts(), maxUses, uses: 0, revoked: false, auditSeq: seq }); addAudit(b, hid, seq, prev, 'invite_created', code); }); return code; },
     async revokeInvite(hid, code) { await audited(hid, (b, seq, prev) => { b.update(D(`invites/${code}`), { revoked: true, auditSeq: seq }); addAudit(b, hid, seq, prev, 'invite_revoked', code); }); },
-    async joinHousehold(code, displayName) {
+    async joinHousehold(code, displayName, profile) {
       const inv = await this.getInvite(code); if (!inv) throw Object.assign(new Error('bad code'), { code: 'rs/bad-code' }); const hid = inv.householdId, u = uidNow();
+      const mine = await F.getDoc(D(`households/${hid}/members/${u}`)).catch(() => null); // a member record can only be created once: a former member cannot rejoin with the same account
+      if (mine && mine.exists()) throw Object.assign(new Error('already member'), { code: 'rs/already-member' });
       await audited(hid, (b, seq, prev) => {
         b.update(D(`invites/${code}`), { uses: F.increment(1) });
+        if (profile) b.set(D(`users/${u}`), { uid: u, ...profile, householdId: hid }, { merge: true });
         b.set(D(`households/${hid}/members/${u}`), { uid: u, displayName, status: 'active', joinedAt: ts(), inviteCode: code, auditSeq: seq });
         b.update(D(`households/${hid}`), { activeUids: F.arrayUnion(u) }); addAudit(b, hid, seq, prev, 'member_joined', u);
       }); return hid;
@@ -325,7 +330,7 @@ const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag);
 const nowMs = () => (window.__RS_NOW__ ? window.__RS_NOW__() : Date.now());
 const activeMembers = () => S.members.filter(m => m.status === 'active');
 const nameOf = uid => { const m = S.members.find(x => x.uid === uid); return !m ? t('former') : m.displayName; };
-const errText = e => e instanceof AppError ? t(e.message) : e instanceof MoneyError ? ({ image_too_large: t('imgTooBig'), needMembers: t('needMembers') }[e.message] || t('badAmount')) : e?.code === 'permission-denied' ? t('errDenied') : e?.code === 'auth/requires-recent-login' ? t('recent') : (e?.code ? `${t('errGeneric')} (${e.code})` : `${t('errGeneric')}${e?.message ? ': ' + e.message : ''}`);
+const errText = e => e instanceof AppError ? t(e.message) : e instanceof MoneyError ? ({ image_too_large: t('imgTooBig'), needMembers: t('needMembers') }[e.message] || t('badAmount')) : e?.code === 'permission-denied' ? t('errDenied') : e?.code === 'rs/bad-code' ? t('badCode') : e?.code === 'rs/already-member' ? t('alreadyMember') : (e?.code === 'unavailable' || e?.code === 'network-request-failed' || e?.code === 'auth/network-request-failed') ? t('errNetwork') : e?.code === 'auth/requires-recent-login' ? t('recent') : (e?.code ? `${t('errGeneric')} (${e.code})` : `${t('errGeneric')}${e?.message ? ': ' + e.message : ''}`);
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 function setTheme(dark) { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; store.set('rs.theme', dark ? 'dark' : 'light'); }
 function setLang(l) { lang = l === 'es' ? 'es' : 'en'; document.documentElement.lang = lang; store.set('rs.lang', lang); }
@@ -372,7 +377,7 @@ async function loadHousehold() {
   S.legacy = false; S.former = false; S.hh = null; S.members = [];
   S.profile = await B.getProfile(S.user.uid).catch(() => null); S.hid = S.profile?.householdId || null;
   if (!S.hid) return go({ screen: 'onboard' });
-  let hh = null; try { hh = await B.getHousehold(S.hid); } catch { hh = null; }
+  let hh = null; try { hh = await B.getHousehold(S.hid); } catch (e) { if (e?.code === 'permission-denied') hh = null; else { S.err = errText(e); return go({ screen: 'loaderr' }); } } // network/other errors must NOT drop a member back to the create-household screen
   if (!hh || !Array.isArray(hh.activeUids)) { S.legacy = true; S.hid = null; return go({ screen: 'onboard' }); }
   S.hh = hh; S.former = !hh.activeUids.includes(S.user.uid);
   await refreshData(); go({ screen: S.former ? 'former' : 'main' });
@@ -433,13 +438,14 @@ function verifyView() {
     h('div', { class: 'row' }, h('button', { onclick: () => guarded(async () => { S.user = await B.reloadUser(); if (S.user.emailVerified || !S.user.password) await loadHousehold(); else render(); }) }, t('verifyBtn')),
       h('button', { class: 'ghost', onclick: () => guarded(async () => { await B.sendVerify(); S.msg = '✓'; render(); }) }, t('resend')), h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout'))))];
 }
+function loadErrView() { return [topBar(), h('div', { class: 'card' }, h('h2', {}, t('loadErr')), S.err && h('div', { class: 'err', role: 'alert' }, S.err), h('div', { class: 'row' }, h('button', { id: 'retry', onclick: () => guarded(async () => { S.err = ''; await loadHousehold(); }) }, t('retry')), h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout'))))]; }
 function onboardView() {
   const myName = S.user.displayName || S.user.email.split('@')[0], formerHids = S.profile?.formerHids || [];
-  const setHome = async hid => { await B.setProfile(S.user.uid, { name: myName, email: S.user.email, householdId: hid, lang, formerHids: S.profile?.formerHids || [] }); await loadHousehold(); };
-  const cf = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const d = new FormData(cf), hid = rid(20); await B.createHousehold({ hid, name: d.get('name').trim(), currency: d.get('currency'), displayName: d.get('me').trim() }); await setHome(hid); }); } },
+  const prof = () => ({ name: myName, email: S.user.email, lang }), setHome = async hid => { await B.setProfile(S.user.uid, { name: myName, email: S.user.email, householdId: hid, lang, formerHids: S.profile?.formerHids || [] }); await loadHousehold(); };
+  const cf = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const d = new FormData(cf), hid = rid(20); await B.createHousehold({ hid, name: d.get('name').trim(), currency: d.get('currency'), displayName: d.get('me').trim(), profile: prof() }); S.profile = { ...(S.profile || {}), householdId: hid }; await loadHousehold(); }); } },
     h('h2', {}, t('createHh')), field(t('hhName'), h('input', { name: 'name', required: true, maxlength: 60 })), field(t('name'), h('input', { name: 'me', required: true, maxlength: 40, value: myName })),
     field(t('currency'), h('select', { name: 'currency' }, CURRENCIES.map(c => h('option', { value: c }, c)))), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('create'))));
-  const jf = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const d = new FormData(jf), hid = await B.joinHousehold(d.get('code').trim(), d.get('me').trim()); await setHome(hid); }); } },
+  const jf = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { const d = new FormData(jf), hid = await B.joinHousehold(d.get('code').trim(), d.get('me').trim(), prof()); S.profile = { ...(S.profile || {}), householdId: hid }; await loadHousehold(); }); } },
     h('h2', {}, t('joinHh')), field(t('code'), h('input', { name: 'code', required: true, autocomplete: 'off', maxlength: 40 })), field(t('name'), h('input', { name: 'me', required: true, maxlength: 40, value: myName })), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('join'))));
   return [topBar(), h('h1', {}, t('start')), S.legacy && h('div', { class: 'card warn' }, t('legacy')), S.err && h('div', { class: 'err', role: 'alert' }, S.err), cf, jf,
     formerHids.map(fh => h('button', { class: 'ghost', style: 'margin:4px', onclick: () => guarded(() => setHome(fh)) }, `${t('openFormer')} ${fh.slice(0, 6)}…`)), h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout'))];
@@ -653,7 +659,7 @@ function formerView() {
     h('div', { class: 'card row' }, h('button', { onclick: () => guarded(async () => { await B.setProfile(S.user.uid, { householdId: null, formerHids: [...new Set([...(S.profile?.formerHids || []), S.hid])] }); await loadHousehold(); }) }, t('startOther')), h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout')))];
 }
 function render() {
-  const view = { loading: () => [h('p', {}, t('loading'))], auth: authView, verify: verifyView, onboard: onboardView, main: mainView, former: formerView }[S.screen]();
+  const view = { loading: () => [h('p', {}, t('loading'))], auth: authView, verify: verifyView, onboard: onboardView, loaderr: loadErrView, main: mainView, former: formerView }[S.screen]();
   $app.replaceChildren(...[view].flat().filter(Boolean));
 }
 
