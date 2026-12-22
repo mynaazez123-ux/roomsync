@@ -82,9 +82,9 @@ jobs:
           echo "exit=$rc" | tee -a ci-out/emulator-run.log
           exit $rc
 
-      - name: Summarize results (fails if fewer than 143 tests ran)
+      - name: Summarize results (fails if fewer than 170 tests ran)
         if: always()
-        run: node tests/ci/summarize.mjs ci-out/emulator-junit.xml 143
+        run: node tests/ci/summarize.mjs ci-out/emulator-junit.xml 170
 
       - name: Collect emulator logs and generated lockfile
         if: always()
