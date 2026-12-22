@@ -7,13 +7,13 @@ const lines = rules.split('\n');
 function exprAt(startLine) { // 1-based line of "allow create: if ..."
   let i = startLine - 1, txt = ''; const first = lines[i]; const head = first.slice(0, first.indexOf('if ') + 3);
   for (; ; i++) { txt += (i === startLine - 1 ? first.slice(head.length) : '\n' + lines[i]); if (lines[i].trimEnd().endsWith(';')) break; }
-  return { head, body: txt.replace(/;\s*$/, ''), endLine: i + 1 };
+  return { head, body: txt.replace(/\/\/[^\n]*/g, '').replace(/;\s*$/, ''), endLine: i + 1 };
 }
 function splitTop(s) { const out = []; let d = 0, cur = '', q = null; for (let k = 0; k < s.length; k++) { const c = s[k]; if (q) { cur += c; if (c === q) q = null; continue; } if (c === "'") { q = c; cur += c; continue; } if ('([{'.includes(c)) d++; if (')]}'.includes(c)) d--; if (d === 0 && s.startsWith('&&', k)) { out.push(cur.trim()); cur = ''; k++; continue; } cur += c; } out.push(cur.trim()); return out; }
 async function runWith(startLine, endLine, head, newExpr, scenario) {
   const pad = '\n'.repeat(endLine - startLine);
   const text = lines.slice(0, startLine - 1).join('\n') + (startLine > 1 ? '\n' : '') + head + newExpr.replace(/\n/g, ' ') + ';' + pad + '\n' + lines.slice(endLine).join('\n');
-  const env = await initializeTestEnvironment({ projectId: 'demo-roomsync', firestore: { rules: text, host: '127.0.0.1', port: 8080 } });
+  let env; try { env = await initializeTestEnvironment({ projectId: 'demo-roomsync', firestore: { rules: text, host: '127.0.0.1', port: 8080 } }); } catch (e) { return { ok: false, msg: 'RULES NOT ACCEPTED: ' + String(e.message || e).replace(/\s+/g, ' ').slice(0, 300) }; }
   await env.clearFirestore();
   try { await scenario(env); return { ok: true }; } catch (e) { return { ok: false, msg: String(e.message || e).replace(/\s+/g, ' ') }; } finally { await env.cleanup(); }
 }
