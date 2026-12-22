@@ -109,12 +109,12 @@ test('REV-07 vote for a different type cannot authorize a reversal', async () =>
 
 // ----- settlements -----
 const setBatch = (db, uid, data = {}, seq = 2) => { const b = writeBatch(db); b.set(doc(db, H(`settlements/${SID}`)), { from: uid, to: 'alice', amount: 1000, currency: 'USD', createdBy: uid, createdAt: serverTimestamp(), auditSeq: seq, ...data }); addAudit(b, db, HID, seq, 'h1', uid, 'settlement_recorded', SID); return b; };
-const resBatch = (db, uid, status, seq = 2) => { const b = writeBatch(db); b.set(doc(db, H(`settleResolutions/${SID}`)), { status, by: uid, at: serverTimestamp(), auditSeq: seq }); addAudit(b, db, HID, seq, 'h1', uid, 'settlement_' + status, SID); return b; };
+const resBatch = (db, uid, status, seq = 2) => { const b = writeBatch(db); b.set(doc(db, H(`settleResolutions/${SID}`)), { status, by: uid, at: serverTimestamp(), auditSeq: seq, ...(status === 'rejected' ? { reason: 'The amount was never received' } : {}) }); addAudit(b, db, HID, seq, 'h1', uid, 'settlement_' + status, SID); return b; };
 const seedSet = () => put(H(`settlements/${SID}`), { from: 'bob', to: 'alice', amount: 1000, currency: 'USD', createdBy: 'bob', createdAt: Timestamp.now(), auditSeq: 1 });
 test('SET-01 payer records a payment with audit', async () => { await seed(env, { uids: three }); await assertSucceeds(setBatch(as(env, 'bob'), 'bob').commit()); });
 test('SET-02 recording on behalf of someone else, to self, zero amount, wrong currency denied', async () => {
   await seed(env, { uids: three }); await assertFails(setBatch(as(env, 'bob'), 'bob', { from: 'carol' }).commit()); await assertFails(setBatch(as(env, 'bob'), 'bob', { to: 'bob' }).commit());
-  await assertFails(setBatch(as(env, 'bob'), 'bob', { amount: 0 }).commit()); await assertFails(setBatch(as(env, 'bob'), 'bob', { currency: 'EUR' }).commit());
+  await assertFails(setBatch(as(env, 'bob'), 'bob', { amount: 0 }).commit()); await assertFails(setBatch(as(env, 'bob'), 'bob', { currency: 'JPY' }).commit());
 });
 test('SET-03 outsider (no member record) cannot record', async () => { await seed(env, { uids: three }); await assertFails(setBatch(as(env, 'mallory'), 'mallory').commit()); });
 test('SET-04 payee confirms; payer cannot confirm own payment', async () => { await seed(env, { uids: three }); await seedSet(); await assertFails(resBatch(as(env, 'bob'), 'bob', 'confirmed').commit()); await assertSucceeds(resBatch(as(env, 'alice'), 'alice', 'confirmed').commit()); });
