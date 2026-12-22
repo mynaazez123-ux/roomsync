@@ -7,7 +7,10 @@ const sums = [...xml.matchAll(/<testsuite\b[^>]*>/g)].map(m => m[0]);
 const attr = (s, n) => Number((s.match(new RegExp(`\\b${n}="(\\d+)"`)) || [0, 0])[1]);
 // the outermost <testsuites> carries totals; fall back to summing testcases
 const cases = [...xml.matchAll(/<testcase\b[^>]*?(\/>|>[\s\S]*?<\/testcase>)/g)].map(m => m[0]);
-let total = cases.length, failed = cases.filter(c => /<failure\b|<error\b/.test(c)).length, skipped = cases.filter(c => /<skipped\b/.test(c)).length, passed = total - failed - skipped;
+const root = (xml.match(/<testsuites\b[^>]*>/) || [''])[0];
+// prefer the totals node:test writes on <testsuites>; they match its own 'ℹ tests/pass/fail' lines
+let total = attr(root, 'tests') || cases.length, failed = attr(root, 'failures') + attr(root, 'errors'), skipped = attr(root, 'skipped'), passed = total - failed - skipped;
+if (!attr(root, 'tests')) { failed = cases.filter(c => /<failure\b|<error\b/.test(c)).length; skipped = cases.filter(c => /<skipped\b/.test(c)).length; passed = total - failed - skipped; }
 const line = `Emulator rules tests: ${passed} passed, ${failed} failed, ${skipped} skipped (of ${total})`;
 console.log(line);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### ${line}\n\nProject: demo-roomsync (emulator only). Rules loaded from firestore.rules.\n`);
