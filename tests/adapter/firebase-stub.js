@@ -55,6 +55,7 @@
       signInWithEmailAndPassword: async (a, email, pw) => { const u = authState.users[email]; if (!u || u.pw !== pw) throw fail('auth/invalid-credential', 'x'); authState.current = u; authState.cbs.forEach(c => c(u)); return { user: u }; },
       updateProfile: async (u, p) => { Object.assign(u, p); }, sendEmailVerification: async () => { log.push('verifyMail'); }, sendPasswordResetEmail: async (a, e) => { if (!authState.users[e]) throw fail('auth/user-not-found', 'x'); log.push('resetMail ' + e); },
       signOut: async () => { authState.current = null; authState.cbs.forEach(c => c(null)); }, deleteUser: async u => { delete authState.users[u.email]; authState.current = null; authState.cbs.forEach(c => c(null)); },
+      EmailAuthProvider: { credential: (email, pw) => ({ email, pw }) }, reauthenticateWithCredential: async (u, c) => { if (u.pw !== c.pw) throw fail('auth/invalid-credential', 'x'); log.push('reauth'); }, reauthenticateWithPopup: async () => { log.push('reauthPopup'); },
       GoogleAuthProvider: class { setCustomParameters() {} }, signInWithPopup: async () => { throw fail('auth/popup-closed-by-user', 'x'); }, signInWithRedirect: async () => {},
     },
     fs: {

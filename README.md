@@ -29,7 +29,7 @@ Rules tests (need Node 20+ and Java 21 and the Firebase emulator; use the demo p
     npx firebase emulators:exec --only firestore --project demo-roomsync "npm run test:emulator"
 
 Browser tests (headless Chrome, in-memory stand-in for Firebase): `python3 tests/e2e/e2e.py`.
-Status: Node unit tests and browser tests pass; the 143 emulator rules tests are **written but have never been run**, so the security rules are unverified, and the real Firebase adapter in `index.html` has never run against Firebase.
+Status: Node unit tests (15), browser tests (112) and the adapter check (30) pass locally; the 170 Firestore Emulator rules tests pass on GitHub Actions (emulator only, project `demo-roomsync`). This is NOT proof the rules are tamper-proof, and the app has never been run against the real Firebase project.
 `package-lock.json` must be generated once on a computer with `npm install --package-lock-only` and committed, so `npm ci` works.
 
 ## Limits (honest)

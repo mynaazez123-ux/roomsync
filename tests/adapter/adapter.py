@@ -28,7 +28,7 @@ def parse_rules(text):
     return spec
 text = (ROOT/'firestore.rules').read_text(); SPEC = parse_rules(text)
 # top-level matches appear under "databases/{database}/documents": the parser only counts /name/{var} patterns, so households etc. are keyed as 'households', 'households/members', ...
-mods = {'app': ['initializeApp'], 'auth': ['getAuth','onAuthStateChanged','getRedirectResult','createUserWithEmailAndPassword','signInWithEmailAndPassword','updateProfile','sendEmailVerification','sendPasswordResetEmail','signOut','deleteUser','GoogleAuthProvider','signInWithPopup','signInWithRedirect'],
+mods = {'app': ['initializeApp'], 'auth': ['getAuth','onAuthStateChanged','getRedirectResult','createUserWithEmailAndPassword','signInWithEmailAndPassword','updateProfile','sendEmailVerification','sendPasswordResetEmail','signOut','deleteUser','EmailAuthProvider','reauthenticateWithCredential','reauthenticateWithPopup','GoogleAuthProvider','signInWithPopup','signInWithRedirect'],
         'fs': ['getFirestore','doc','collection','serverTimestamp','increment','arrayUnion','arrayRemove','Bytes','where','orderBy','limit','query','getDoc','getDocs','setDoc','updateDoc','deleteDoc','writeBatch']}
 files = {f'firebase-{"app" if k=="app" else "auth" if k=="auth" else "firestore"}.js': '\n'.join(f'export const {n} = window.__FS_MODS__.{k}.{n};' for n in v) for k, v in mods.items()}
 errors = []
@@ -83,12 +83,19 @@ with sync_playwright() as p:
     check('settlement, resolution, house rule, tasks, chat (text/link/image) all accepted', pg.evaluate("[...window.__FS__.store.keys()].some(k=>k.includes('/settleResolutions/'))") and pg.evaluate("[...window.__FS__.store.keys()].filter(k=>k.includes('/messages/')).length") == 4)
     # leave + former-member reads + deletion
     pg.evaluate("window.__RS.getB().signOut()"); W(); pg.evaluate("window.__RS.getB().signIn('bob@x.com','password123')"); W()
-    inv2 = A("return await B.createInvite(hid, 1)")
+    inv2 = A("return await B.createInvite(hid, 1)"); inv3 = A("return await B.createInvite(hid, 1)")
     A("await B.leave(hid); return 1"); check('Bob leaves (member update + household arrayRemove + audit)', pg.evaluate("window.__FS__.store.get('households/%s').activeUids.join()" % hid) == alice)
     rj = pg.evaluate("(async()=>{try{await window.__RS.getB().joinHousehold('%s','Bob',{}); return 'joined'}catch(e){return e.code}})()" % inv2)
     check('a FORMER member cannot rejoin (adapter guard; rules would also refuse the second create)', rj == 'rs/already-member', rj)
     led = A("return await B.loadLedger(hid,'uid_bob',true)"); check('former-member ledger queries run (array-contains / == filters)', len(led['expenses']) >= 1 and len(led['settlements']) == 1)
-    A("await B.deleteAccount(hid); return 1"); check('account deletion anonymizes the member record', pg.evaluate("window.__FS__.store.get('households/%s/members/uid_bob').displayName" % hid) == 'Former Member')
+    wrong = A("try { await B.deleteAccount(hid, { password: 'nope', former: true }); return 'deleted' } catch (e) { return e.code }")
+    check('delete account: wrong password changes nothing (re-auth happens first)', wrong == 'auth/invalid-credential' and pg.evaluate("window.__FS__.store.get('households/%s/members/uid_bob').displayName" % hid) != 'Former Member')
+    A("await B.deleteAccount(hid, { password: 'password123', former: true }); return 1")
+    check('former member: account deletion anonymizes the member record', pg.evaluate("window.__FS__.store.get('households/%s/members/uid_bob').displayName" % hid) == 'Former Member')
+    pg.evaluate("window.__RS.getB().signUp('carol@x.com','password123','Carol')"); W(); pg.evaluate("window.__FS__.verify('carol@x.com')")
+    A("await B.joinHousehold('%s','Carol',{}); return 1" % inv3); check('carol joined (active)', 'uid_carol' in pg.evaluate("window.__FS__.store.get('households/%s').activeUids" % hid))
+    A("await B.deleteAccount(hid, { password: 'password123' }); return 1")
+    check('ACTIVE member deleting the account: leaves the household (seat released, not an eligible voter), name anonymized, left-audit written', 'uid_carol' not in pg.evaluate("window.__FS__.store.get('households/%s').activeUids" % hid) and pg.evaluate("window.__FS__.store.get('households/%s/members/uid_carol').status" % hid) == 'left' and pg.evaluate("window.__FS__.store.get('households/%s/members/uid_carol').displayName" % hid) == 'Former Member')
     # audit chain written by the real adapter verifies with the app's own verifier
     pg.evaluate("window.__RS.getB().signIn('alice@x.com','password123')"); W(); pg.wait_for_function("window.__RS.S.screen==='main'", timeout=5000); W(600)
     chain = pg.evaluate("(async()=>{const a=await window.__RS.getB().listAudit(window.__RS.S.hid); return {n:a.length, ok:window.__RS.verifyChain(a).ok ?? window.__RS.verifyChain(a)}})()")

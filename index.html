@@ -662,7 +662,7 @@ function settingsView() {
     h('h2', {}, t('renameMe')), h('input', { name: 'name', required: true, maxlength: 40, value: me?.displayName || '' }), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('saveName'))));
   return h('div', {}, f, h('div', { class: 'card row' }, h('button', { class: 'ghost', onclick: () => { setLang(lang === 'en' ? 'es' : 'en'); render(); } }, t('lang')), h('button', { class: 'ghost', onclick: () => setTheme(document.documentElement.dataset.theme !== 'dark') }, t('theme')), h('button', { class: 'ghost', onclick: () => guarded(reload) }, t('refresh'))),
     h('div', { class: 'card row' }, h('button', { class: 'danger', onclick: () => { if (confirm(t('leaveConfirm'))) guarded(async () => { await B.leave(S.hid); await loadHousehold(); }); } }, t('leave')), h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout'))),
-    deleteBox(false)));
+    deleteBox(false));
 }
 function formerView() {
   const cur = S.hh.currency;
