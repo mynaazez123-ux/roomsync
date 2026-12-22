@@ -4,6 +4,7 @@ import { doc, writeBatch, setDoc, serverTimestamp } from 'firebase/firestore';
 const wrap = body => `rules_version = '2';\nservice cloud.firestore { match /databases/{database}/documents {\n${body}\n}}`;
 const probes = [
   ['baseline allow', `match /x/{id} { allow write: if true; }`, async db => setDoc(doc(db, 'x/a'), { v: 1 })],
+  ['request.auth.uid == [..] list equality (alice)', `match /x/{id} { allow create: if request.resource.data.u == [request.auth.uid]; }`, async db => setDoc(doc(db, 'x/a'), { u: ['alice'] }), 'alice'],
   ['signedIn()', `function s() { return request.auth != null; } match /x/{id} { allow write: if s(); }`, async db => setDoc(doc(db, 'x/a'), { v: 1 }), 'alice'],
   ['request.time == serverTimestamp', `match /x/{id} { allow create: if request.resource.data.at == request.time; }`, async db => setDoc(doc(db, 'x/a'), { at: serverTimestamp() })],
   ['hasOnly/hasAll', `match /x/{id} { allow create: if request.resource.data.keys().hasOnly(['v','w']) && request.resource.data.keys().hasAll(['v']); }`, async db => setDoc(doc(db, 'x/a'), { v: 1 })],
@@ -21,6 +22,7 @@ const probes = [
 for (const [name, body, run, uid] of probes) {
   let env; try {
     env = await initializeTestEnvironment({ projectId: 'demo-roomsync', firestore: { rules: wrap(body), host: '127.0.0.1', port: 8080 } });
+    await env.clearFirestore();
     if (name.startsWith('uid in get')) await env.withSecurityRulesDisabled(async c => setDoc(doc(c.firestore(), 'y/b'), { arr: ['alice'] }));
     const db = uid ? env.authenticatedContext(uid).firestore() : env.unauthenticatedContext().firestore();
     await (run ? run(db) : setDoc(doc(db, 'x/a'), { v: 1 })); console.log('PROBE OK   ', name);
