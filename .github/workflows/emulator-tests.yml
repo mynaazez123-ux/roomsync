@@ -79,7 +79,7 @@ jobs:
       - name: Diagnostic bisect of rule evaluation errors (does not affect the verdict)
         continue-on-error: true
         run: |
-          npx --no-install firebase emulators:exec --config tests/ci/firebase.emulator.json --only firestore --project demo-roomsync "node tests/ci/bisect.mjs" 2>&1 | tee ci-out/bisect.log | grep -E "BISECT|Error" | head -40
+          npx --no-install firebase emulators:exec --config tests/ci/firebase.emulator.json --only firestore --project demo-roomsync "node tests/ci/bisect.mjs" 2>&1 | tee ci-out/bisect.log | grep -E "BISECT|Error" | head -300
 
       - name: Firestore emulator + all rules tests (demo-roomsync)
         run: |
