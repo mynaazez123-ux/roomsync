@@ -321,9 +321,14 @@ service cloud.firestore {
         function eligibleExpense(d) {
           let r = recusedExpected(d);
           let act = get(hhPath(hid)).data.activeUids;
-          return d.recused.size() == r.size() && d.recused.hasAll(r)
-            && !d.eligible.hasAny(d.recused)
-            && d.eligible.size() == act.size() - act.toSet().intersection(d.recused.toSet()).size();
+          let left = act.size() - act.toSet().intersection(r.toSet()).size();
+          // Fallback: if recusing the recorder and payer would leave NOBODY (2-member home, or one member left), nobody is
+          // recused and every active member votes; with <= 2 voters the unanimity rule (all must vote, all must say yes) applies.
+          return left == 0
+            ? (d.recused.size() == 0 && d.eligible.size() == act.size())
+            : (d.recused.size() == r.size() && d.recused.hasAll(r)
+               && !d.eligible.hasAny(d.recused)
+               && d.eligible.size() == left);
         }
         function eligibleOk(d) {
           return d.recused is list && (
@@ -386,6 +391,7 @@ service cloud.firestore {
             && request.resource.data.voter == request.auth.uid && request.resource.data.at == request.time
             && request.resource.data.choice in ['yes', 'no', 'abstain']
             && request.auth.uid in get(votePath(hid, vid)).data.eligible
+            && (get(votePath(hid, vid)).data.type != 'objection' || !exists(colPath(hid, 'objWithdrawals', get(votePath(hid, vid)).data.subject)))  // a withdrawn objection's vote is void
             && request.time < get(votePath(hid, vid)).data.openedAt + duration.value(48, 'h')
             && !exists(resultPath(hid, vid))
             && ((request.resource.data.n == 1 && bid == request.auth.uid + '_1' && !('prevChoice' in request.resource.data)
