@@ -77,7 +77,7 @@ const T = {
 
 let lang = 'en';
 const t = k => T[lang][k] ?? T.en[k] ?? k;
-Object.assign(T.en, { badCode:'This invite code is not valid.', alreadyMember:'This account was already a member of that household. A former member cannot rejoin with the same account.', errNetwork:'No connection to the server. Check your internet and try again.', loadErr:'Could not load your household', retry:'Try again', viaObjection:'objection upheld', forgot:'Forgot password?', resetTitle:'Reset password', resetSend:'Send reset link', resetSent:'If an account exists for this email, a reset link has been sent. Check your inbox and spam folder.', backLogin:'Back to log in', goodMorning:'Good morning', goodAfternoon:'Good afternoon', goodEvening:'Good evening', dupImage:'This exact receipt image was already used in this household. It cannot be submitted again.', viewOriginal:'View the original receipt', noVoters:'No one is left to vote: the recorder and the payer are both excluded and no other member is eligible.', dupSame:'The same image was selected twice.',
+Object.assign(T.en, { delPw:'Enter your password to confirm', mutual:'You and the other person are the only members who can vote here, so both of you must agree.', badCode:'This invite code is not valid.', alreadyMember:'This account was already a member of that household. A former member cannot rejoin with the same account.', errNetwork:'No connection to the server. Check your internet and try again.', loadErr:'Could not load your household', retry:'Try again', viaObjection:'objection upheld', forgot:'Forgot password?', resetTitle:'Reset password', resetSend:'Send reset link', resetSent:'If an account exists for this email, a reset link has been sent. Check your inbox and spam folder.', backLogin:'Back to log in', goodMorning:'Good morning', goodAfternoon:'Good afternoon', goodEvening:'Good evening', dupImage:'This exact receipt image was already used in this household. It cannot be submitted again.', viewOriginal:'View the original receipt', noVoters:'No one is left to vote: the recorder and the payer are both excluded and no other member is eligible.', dupSame:'The same image was selected twice.',
  more:'More', votes:'Votes', tasks:'Tasks', chat:'Chat', money:'Money', rules:'House rules', menuTitle:'More', back:'Back',
  newProposal:'New proposal', pType:'Type', p_house_rule:'House rule', p_threshold:'Large-expense threshold', p_currency_change:'Change currency', p_large_expense:'Approve a large expense', p_reverse_expense:'Reverse expense', p_reverse_settlement:'Reverse payment', p_objection:'Objection to expense',
  ruleText:'Rule text', thresholdVal:'Threshold amount (0 = off)', newCurrency:'New currency', amountLbl:'Amount', openVote:'Open vote', votingOpen:'Open until', closing:'Deadline passed: result is recorded the next time someone opens the app', passed:'Passed', failed:'Did not pass', quorumNo:'no quorum',
@@ -91,7 +91,7 @@ Object.assign(T.en, { badCode:'This invite code is not valid.', alreadyMember:'T
  deleteAcct:'Delete my account', blocked:'Cannot delete yet. Settle first:', bal:'non-zero balance', pendS:'a pending payment', openV:'an open vote involving you', openO:'an open objection involving you', deleteConfirm:'Anonymize your profile and delete your login? Financial records stay under your internal ID only.', deleted:'Account deleted.', recent:'Recent login needed: log in again, then retry.',
  formerTitle:'You left this household', formerNote:'You see only records that involve you. Balances stay and can still be settled.', startOther:'Start or join another household', openFormer:'Open former household', largeOn:'Large-expense threshold', off:'off', currencyNow:'Currency',
  a_vote_opened:'Vote opened', a_vote_closed:'Vote closed', a_objection_filed:'Objection filed', a_objection_withdrawn:'Objection withdrawn', a_expense_reversed:'Expense reversed', a_settlement_recorded:'Payment recorded', a_settlement_confirmed:'Payment confirmed', a_settlement_cancelled:'Payment cancelled', a_settlement_rejected:'Payment rejected', a_settlement_reversed:'Payment reversed', a_rule_adopted:'House rule adopted', a_setting_changed:'Setting changed', amountAbove:'Amount' });
-Object.assign(T.es, { badCode:'Este código de invitación no es válido.', alreadyMember:'Esta cuenta ya fue miembro de ese hogar. Un ex miembro no puede volver con la misma cuenta.', errNetwork:'Sin conexión con el servidor. Revisa tu internet e inténtalo de nuevo.', loadErr:'No se pudo cargar tu hogar', retry:'Reintentar', viaObjection:'objeción aceptada', forgot:'¿Olvidaste tu contraseña?', resetTitle:'Restablecer contraseña', resetSend:'Enviar enlace', resetSent:'Si existe una cuenta con este correo, se envió un enlace de restablecimiento. Revisa tu bandeja y el spam.', backLogin:'Volver a iniciar sesión', goodMorning:'Buenos días', goodAfternoon:'Buenas tardes', goodEvening:'Buenas noches', dupImage:'Esta imagen exacta del recibo ya se usó en este hogar. No se puede enviar de nuevo.', viewOriginal:'Ver el recibo original', noVoters:'Nadie puede votar: quien registró el gasto y quien pagó quedan excluidos y no hay otro miembro elegible.', dupSame:'Se seleccionó dos veces la misma imagen.',
+Object.assign(T.es, { delPw:'Escribe tu contraseña para confirmar', mutual:'Tú y la otra persona sois los únicos miembros que pueden votar aquí, así que ambos debéis estar de acuerdo.', badCode:'Este código de invitación no es válido.', alreadyMember:'Esta cuenta ya fue miembro de ese hogar. Un ex miembro no puede volver con la misma cuenta.', errNetwork:'Sin conexión con el servidor. Revisa tu internet e inténtalo de nuevo.', loadErr:'No se pudo cargar tu hogar', retry:'Reintentar', viaObjection:'objeción aceptada', forgot:'¿Olvidaste tu contraseña?', resetTitle:'Restablecer contraseña', resetSend:'Enviar enlace', resetSent:'Si existe una cuenta con este correo, se envió un enlace de restablecimiento. Revisa tu bandeja y el spam.', backLogin:'Volver a iniciar sesión', goodMorning:'Buenos días', goodAfternoon:'Buenas tardes', goodEvening:'Buenas noches', dupImage:'Esta imagen exacta del recibo ya se usó en este hogar. No se puede enviar de nuevo.', viewOriginal:'Ver el recibo original', noVoters:'Nadie puede votar: quien registró el gasto y quien pagó quedan excluidos y no hay otro miembro elegible.', dupSame:'Se seleccionó dos veces la misma imagen.',
  more:'Más', votes:'Votos', tasks:'Tareas', chat:'Chat', money:'Dinero', rules:'Reglas de la casa', menuTitle:'Más', back:'Atrás',
  newProposal:'Nueva propuesta', pType:'Tipo', p_house_rule:'Regla de la casa', p_threshold:'Umbral de gasto grande', p_currency_change:'Cambiar moneda', p_large_expense:'Aprobar un gasto grande', p_reverse_expense:'Revertir gasto', p_reverse_settlement:'Revertir pago', p_objection:'Objeción a un gasto',
  ruleText:'Texto de la regla', thresholdVal:'Importe del umbral (0 = desactivado)', newCurrency:'Nueva moneda', amountLbl:'Importe', openVote:'Abrir votación', votingOpen:'Abierta hasta', closing:'Plazo cumplido: el resultado se registra la próxima vez que alguien abra la app', passed:'Aprobada', failed:'No aprobada', quorumNo:'sin quórum',
@@ -310,11 +310,15 @@ async function realBackend() {
     },
     async getChatImage(hid, mid) { const s = await F.getDoc(D(`households/${hid}/messages/${mid}/img/0`)); return s.exists() ? s.data().data.toUint8Array() : null; },
     // ----- account -----
-    async deleteAccount(hid) {
+    async deleteAccount(hid, { password = '', former = false } = {}) {
       const u = auth.currentUser, uid = u.uid;
-      if (hid) await F.updateDoc(D(`households/${hid}/members/${uid}`), { displayName: 'Former Member' }).catch(() => {});
+      // 1. Re-authenticate FIRST. If this fails nothing has been changed (no half-deleted account).
+      if (u.providerData.some(p => p.providerId === 'password')) await Au.reauthenticateWithCredential(u, Au.EmailAuthProvider.credential(u.email, password));
+      else await Au.reauthenticateWithPopup(u, new Au.GoogleAuthProvider());
+      // 2. A deleted account must not stay an active member (it would keep a seat and stay on every eligible-voter list for ever).
+      if (hid) { await F.updateDoc(D(`households/${hid}/members/${uid}`), { displayName: 'Former Member' }).catch(() => {}); if (!former) await this.leave(hid); }
       await F.setDoc(D(`users/${uid}`), { uid, name: '', email: null, householdId: null }, { merge: true });
-      try { await Au.deleteUser(u); } catch (e) { if (e.code === 'auth/requires-recent-login') throw e; throw e; }
+      await Au.deleteUser(u);
     },
     async listAudit(hid) { return toList(await F.getDocs(F.collection(db, `households/${hid}/audit`))).sort((a, b) => a.seq - b.seq); }
   };
@@ -389,7 +393,8 @@ function recusedFor(expense) { return expense.payerUid === expense.createdBy ? [
 async function startVote(type, subject, expenseId, payload) {
   const act = activeMembers().map(m => m.uid), recuse = RECUSAL_TYPES.includes(type);
   const ex = recuse ? S.expenses.find(e => e.id === expenseId) : null; if (recuse && !ex) throw new AppError('errGeneric');
-  const recused = recuse ? recusedFor(ex) : [], eligible = act.filter(u => !recused.includes(u));
+  let recused = recuse ? recusedFor(ex) : [], eligible = act.filter(u => !recused.includes(u));
+  if (recuse && !eligible.length) { recused = []; eligible = act; } // fallback: recusing both people would leave nobody (2-member home): nobody is recused, ALL members vote and the unanimity rule for <=2 voters applies
   if (!eligible.length) throw new AppError('noVoters');
   await B.openVote(S.hid, { type, subject, recused, payload, eligible }); await reload();
 }
@@ -564,6 +569,7 @@ function voteCard(v) {
   const status = voided ? t('voidedWd') : v.result ? (v.result.passed ? t('passed') : `${t('failed')}${v.result.quorumMet ? '' : ' (' + t('quorumNo') + ')'}`) : open ? `${t('votingOpen')} ${new Date(msOf(v.openedAt) + VOTE_MS).toLocaleString(lang)}` : t('closing');
   return h('div', { class: 'card', id: 'vote_' + v.id }, h('b', {}, voteLabel(v)), v.payload?.reason && h('div', { class: 'muted' }, v.payload.reason), h('div', { class: 'muted' }, `${t('tallyLine').replace('{y}', v.yes).replace('{n}', v.no).replace('{a}', v.abstain).replace('{e}', v.eligible.length)}`),
     h('div', { class: v.result?.passed ? 'okmsg' : 'muted' }, status),
+    RECUSAL_TYPES.includes(v.type) && !(v.recused || []).length && h('div', { class: 'muted' }, t('mutual')),
     !v.eligible.includes(me) && h('div', { class: 'muted' }, RECUSAL_TYPES.includes(v.type) && (v.recused || []).includes(me) ? t('recused') : t('notEligible')),
     open && !voided && eligible && (!cur ? h('div', { class: 'row' }, ['yes', 'no', 'abstain'].map(c => btn(c, null))) : h('div', {}, h('div', { class: 'muted' }, `${t('yourVote')}: ${t(cur.choice)}`), mine.length === 1 && h('div', { class: 'row' }, h('span', { class: 'muted' }, t('changeVote')), ['yes', 'no', 'abstain'].filter(c => c !== cur.choice).map(c => btn(c, cur.choice))))),
     errBox('ve_' + v.id));
@@ -645,18 +651,23 @@ function obligations() {
   if (S.objData.list.some(o => o.objector === me && objStatus(o) === 'open')) out.push(t('openO'));
   return out;
 }
+function deleteBox(former) {
+  const blockers = obligations(), me = S.user, pw = h('input', { type: 'password', id: 'delpw', autocomplete: 'current-password', placeholder: t('delPw'), required: true });
+  return h('div', { class: 'card', id: 'delbox' }, h('h2', {}, t('deleteAcct')), blockers.length ? h('div', { class: 'err' }, `${t('blocked')} ${blockers.join(', ')}`) : [
+    me.password && pw, h('button', { class: 'danger', id: 'delbtn', onclick: () => { if (me.password && !pw.value) { S.err = t('delPw'); return render(); } if (confirm(t('deleteConfirm'))) guarded(async () => { await B.deleteAccount(S.hid, { password: pw.value, former }); S.msg = t('deleted'); }); } }, t('deleteAcct'))]);
+}
 function settingsView() {
   const me = S.members.find(m => m.uid === S.user.uid), blockers = obligations();
   const f = h('form', { class: 'card', onsubmit: ev => { ev.preventDefault(); guarded(async () => { await B.renameMe(S.hid, new FormData(f).get('name').trim()); await reload(); }); } },
     h('h2', {}, t('renameMe')), h('input', { name: 'name', required: true, maxlength: 40, value: me?.displayName || '' }), h('div', { style: 'margin-top:12px' }, h('button', { type: 'submit' }, t('saveName'))));
   return h('div', {}, f, h('div', { class: 'card row' }, h('button', { class: 'ghost', onclick: () => { setLang(lang === 'en' ? 'es' : 'en'); render(); } }, t('lang')), h('button', { class: 'ghost', onclick: () => setTheme(document.documentElement.dataset.theme !== 'dark') }, t('theme')), h('button', { class: 'ghost', onclick: () => guarded(reload) }, t('refresh'))),
     h('div', { class: 'card row' }, h('button', { class: 'danger', onclick: () => { if (confirm(t('leaveConfirm'))) guarded(async () => { await B.leave(S.hid); await loadHousehold(); }); } }, t('leave')), h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout'))),
-    h('div', { class: 'card', id: 'delbox' }, h('h2', {}, t('deleteAcct')), blockers.length ? h('div', { class: 'err' }, `${t('blocked')} ${blockers.join(', ')}`) : h('button', { class: 'danger', id: 'delbtn', onclick: () => { if (confirm(t('deleteConfirm'))) guarded(async () => { await B.deleteAccount(S.hid); S.msg = t('deleted'); }); } }, t('deleteAcct'))));
+    deleteBox(false)));
 }
 function formerView() {
   const cur = S.hh.currency;
   return [topBar(), h('div', { class: 'card warn' }, h('h2', {}, t('formerTitle')), h('p', {}, t('formerNote'))), S.err && h('div', { class: 'err', role: 'alert' }, S.err), S.msg && h('div', { class: 'okmsg' }, S.msg), moneyView(),
-    h('div', { class: 'card row' }, h('button', { onclick: () => guarded(async () => { await B.setProfile(S.user.uid, { householdId: null, formerHids: [...new Set([...(S.profile?.formerHids || []), S.hid])] }); await loadHousehold(); }) }, t('startOther')), h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout')))];
+    h('div', { class: 'card row' }, h('button', { onclick: () => guarded(async () => { await B.setProfile(S.user.uid, { householdId: null, formerHids: [...new Set([...(S.profile?.formerHids || []), S.hid])] }); await loadHousehold(); }) }, t('startOther')), h('button', { class: 'ghost', onclick: () => B.signOut() }, t('logout'))), deleteBox(true)];
 }
 function render() {
   const view = { loading: () => [h('p', {}, t('loading'))], auth: authView, verify: verifyView, onboard: onboardView, loaderr: loadErrView, main: mainView, former: formerView }[S.screen]();

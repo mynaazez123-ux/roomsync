@@ -73,8 +73,9 @@ const joinReal = (db, uid, code, { seq, prev }) => { // the exact shape the app 
   b.update(doc(db, `households/${HID}`), { activeUids: arrayUnion(uid) });
   addAudit(b, db, HID, seq, prev, uid, 'member_joined', uid); return b;
 };
+const rd = async fn => { let out; await env.withSecurityRulesDisabled(async c => { out = await fn(c.firestore()); }); return out; }; // withSecurityRulesDisabled returns nothing: capture via closure
 const seedInvites = codes => env.withSecurityRulesDisabled(async c => { for (const code of codes) await setDoc(doc(c.firestore(), `invites/${code}`), { householdId: HID, createdBy: 'u1', createdAt: Timestamp.now(), maxUses: 5, uses: 0, revoked: false, auditSeq: 0 }); });
-const state = () => env.withSecurityRulesDisabled(async c => { const h = (await getDoc(doc(c.firestore(), `households/${HID}`))).data(); const ms = await getDocs(collection(c.firestore(), H('members'))); return { n: h.activeUids.length, uniq: new Set(h.activeUids).size, members: ms.size }; });
+const state = () => rd(async db => { const h = (await getDoc(doc(db, `households/${HID}`))).data(); const ms = await getDocs(collection(db, H('members'))); return { n: h.activeUids.length, uniq: new Set(h.activeUids).size, members: ms.size }; });
 test('RACE-01 last seat, two joiners at once (7 members, cap 8): exactly one gets in; never 9', async () => {
   for (let round = 0; round < 4; round++) {
     await env.clearFirestore(); await seed(env, { uids: seven }); await seedInvites([INV(1), INV(2)]);
@@ -114,8 +115,8 @@ const objVoteData = (over = {}) => ({ type: 'objection', subject: OID, recused: 
 test('WDV-01 objector withdraws while the objection vote is open: allowed, vote and objection documents untouched', async () => {
   await seed(env, { uids: three }); await seedExpense(); await seedObj(); await seedVote(objVoteData());
   await assertSucceeds(wd(as(env, 'bob'), 'bob').commit());
-  const v = await env.withSecurityRulesDisabled(async c => (await getDoc(doc(c.firestore(), H(`votes/${VID}`)))).data()); assert(v.yes === 0 && v.eligible.length === 2);
-  assert(await env.withSecurityRulesDisabled(async c => (await getDoc(doc(c.firestore(), H(`objections/${OID}`)))).exists()));
+  const v = await rd(async db => (await getDoc(doc(db, H(`votes/${VID}`)))).data()); assert(v.yes === 0 && v.eligible.length === 2);
+  assert(await rd(async db => (await getDoc(doc(db, H(`objections/${OID}`)))).exists()));
 });
 test('WDV-02 after withdrawal, new ballots on that (voided) vote are denied', async () => {
   await seed(env, { uids: three }); await seedExpense(); await seedObj(); await seedVote(objVoteData()); await put(H(`objWithdrawals/${OID}`), { objector: 'bob', reason: 'I checked again, it is correct', at: Timestamp.now(), auditSeq: 1 });
@@ -144,7 +145,7 @@ test('WDV-06 withdrawal and decision racing: never both end up stored', async ()
     bd.set(doc(dbC, H(`votes/${VID}/result/final`)), { yes: 2, no: 0, abstain: 0, eligibleCount: 2, quorumMet: true, passed: true, closedBy: 'carol', at: serverTimestamp(), auditSeq: 2 });
     bd.set(doc(dbC, H(`objDecisions/${OID}`)), { voteId: VID, upheld: true, at: serverTimestamp() }); addAudit(bd, dbC, HID, 2, 'h1', 'carol', 'vote_closed', VID);
     await Promise.allSettled([bd.commit(), wd(as(env, 'bob'), 'bob', 2, 'h1').commit()]);
-    const both = await env.withSecurityRulesDisabled(async c => (await getDoc(doc(c.firestore(), H(`objDecisions/${OID}`)))).exists() && (await getDoc(doc(c.firestore(), H(`objWithdrawals/${OID}`)))).exists());
+    const both = await rd(async db => (await getDoc(doc(db, H(`objDecisions/${OID}`)))).exists() && (await getDoc(doc(db, H(`objWithdrawals/${OID}`)))).exists());
     assert(!both, `round ${round}: decision AND withdrawal both stored`);
   }
 });
@@ -215,7 +216,7 @@ test('IMG-DUP-02 the same image used by two members at the same moment: the hash
   for (let round = 0; round < 4; round++) {
     await env.clearFirestore(); await seed(env, { uids: two });
     await Promise.allSettled([expB(as(env, 'alice'), 'alice', 'exp_dup_000000000001', [hashA], 2, 'h1').commit(), expB(as(env, 'bob'), 'bob', 'exp_dup_000000000002', [hashA], 2, 'h1').commit()]);
-    const n = await env.withSecurityRulesDisabled(async c => (await getDocs(collection(c.firestore(), H('expenses')))).size); assert(n === 1, `round ${round}: ${n} expenses`);
+    const n = await rd(async db => (await getDocs(collection(db, H('expenses')))).size); assert(n === 1, `round ${round}: ${n} expenses`);
   }
 });
 test('IMG-DUP-03 LIMIT: a modified client can send a wrong hash for the same picture - the rules cannot see image bytes, so this is accepted', async () => {

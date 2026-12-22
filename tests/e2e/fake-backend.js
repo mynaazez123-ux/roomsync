@@ -49,7 +49,7 @@
     async openVote(hid, { type, subject = '', recused = [], payload = {}, eligible }) {
       need(active(hid)); const act = DB.hh[hid].activeUids;
       let expected = []; // mirrors rules recusedExpected(): recorder AND payer (when different); beneficiaries are not excluded
-      if (type === 'reverse_expense' || type === 'objection') { const exId = type === 'objection' ? DB.objections[hid].find(o => o.id === subject).expenseId : subject, ex = DB.expenses[hid].find(e => e.id === exId); expected = ex.payerUid === ex.createdBy ? [ex.createdBy] : [ex.createdBy, ex.payerUid]; }
+      if (type === 'reverse_expense' || type === 'objection') { const exId = type === 'objection' ? DB.objections[hid].find(o => o.id === subject).expenseId : subject, ex = DB.expenses[hid].find(e => e.id === exId); expected = ex.payerUid === ex.createdBy ? [ex.createdBy] : [ex.createdBy, ex.payerUid]; if (act.filter(u => !expected.includes(u)).length === 0) expected = []; /* fallback: recusal would leave nobody */ }
       need(recused.length === expected.length && expected.every(u => recused.includes(u)) && !eligible.some(u => recused.includes(u)) && eligible.length === act.filter(u => !recused.includes(u)).length && eligible.length >= 1 && eligible.every(u => act.includes(u)));
       if (type === 'objection') need(!DB.withdrawals[subject] && !DB.decisions[subject]);
       if (type === 'reverse_expense' || type === 'reverse_settlement') need(!(DB.reversals[hid] || []).some(r => r.targetId === subject) && (payload.reason || '').length >= 10);
@@ -79,6 +79,6 @@
     async listMessages(hid) { return cl(DB.messages[hid] || []); },
     async sendMessage(hid, m, image) { need(active(hid) && (m.kind !== 'link' || /^https:\/\/\S{4,500}$/.test(m.url || '')) && (m.kind !== 'image' || image) && m.text.length <= 1000); const id = nid(); col(DB.messages, hid).push({ id, author: cur.uid, kind: m.kind, text: m.text, url: m.url, at: ts() }); if (image) DB.chatimg[id] = image; },
     async getChatImage(hid, mid) { return DB.chatimg[mid]; },
-    async deleteAccount(hid) { const m = (DB.members[hid] || []).find(x => x.uid === cur.uid); if (m) m.displayName = 'Former Member'; DB.profiles[cur.uid] = { uid: cur.uid, name: '', email: null, householdId: null }; delete DB.users[cur.email]; cur = null; fire(); }
+    async deleteAccount(hid, { password = '', former = false } = {}) { if (cur.password && password !== cur.pw) { const e = new Error('wrong password'); e.code = 'auth/invalid-credential'; throw e; } const m = (DB.members[hid] || []).find(x => x.uid === cur.uid); if (m) m.displayName = 'Former Member'; if (hid && !former && active(hid)) await this.leave(hid); DB.profiles[cur.uid] = { uid: cur.uid, name: '', email: null, householdId: null }; delete DB.users[cur.email]; cur = null; fire(); }
   };
 })();

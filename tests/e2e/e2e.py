@@ -202,8 +202,22 @@ with sync_playwright() as p:
     # ---------- account deletion ----------
     as_user('bob@x.com'); more('Settings'); check('account deletion blocked while obligations exist', 'Cannot delete yet' in pg.inner_text('#delbox') and pg.locator('#delbtn').count() == 0)
     pg.evaluate("window.__RS_FAKE__.seedUser('erin@x.com','Erin')"); as_user('erin@x.com'); pg.fill('input[name=name]', 'Erin Home'); pg.click('button:has-text("Create")'); pg.wait_for_selector('text=Balances')
-    more('Settings'); check('no obligations: deletion offered', pg.locator('#delbtn').count() == 1); pg.once('dialog', lambda d: d.accept()); pg.click('#delbtn'); pg.wait_for_selector('text=Log in', timeout=5000)
+    more('Settings'); check('no obligations: deletion offered, asks for the password', pg.locator('#delbtn').count() == 1 and pg.locator('#delpw').count() == 1)
+    pg.fill('#delpw', 'wrong-password'); pg.once('dialog', lambda d: d.accept()); pg.click('#delbtn'); settle()
+    check('wrong password: nothing changed (still an active member, name and profile intact)', pg.evaluate("(()=>{const D=window.__RS_DB__, h=Object.keys(D.hh).pop(); return D.hh[h].activeUids.includes('u_erin') && D.members[h][0].displayName !== 'Former Member' && D.profiles['u_erin'].email !== null})()"))
+    pg.fill('#delpw', 'password123'); pg.once('dialog', lambda d: d.accept()); pg.click('#delbtn'); pg.wait_for_selector('text=Log in', timeout=5000)
     check('account deleted and profile anonymized', pg.evaluate("window.__RS_DB__.profiles['u_erin'].email === null && window.__RS_DB__.members[Object.keys(window.__RS_DB__.hh).pop()][0].displayName === 'Former Member'"))
+    check('deleted account no longer holds a seat or an eligible-voter place (left the household)', pg.evaluate("(()=>{const D=window.__RS_DB__, h=Object.keys(D.hh).pop(); return !D.hh[h].activeUids.includes('u_erin') && D.members[h][0].status === 'left'})()"))
+
+    # ---------- 2-member home, recorder != payer: no deadlock, both must agree ----------
+    for em, nm in [('gus@x.com', 'Gus'), ('hal@x.com', 'Hal')]: pg.evaluate(f"window.__RS_FAKE__.seedUser('{em}','{nm}')")
+    as_user('gus@x.com'); pg.fill('input[name=name]', 'Flat 2'); pg.click('button:has-text("Create")'); pg.wait_for_selector('text=Balances')
+    more('Members'); pg.fill('input[name=uses]', '1'); pg.click('form button:has-text("New invite code")'); pg.wait_for_selector('#newcode'); code3 = pg.inner_text('#newcode')
+    join_via(code3, 'hal@x.com', 'Hal')
+    as_user('gus@x.com'); add_expense('Shared dinner', '20.00', payer='u_hal', img=uniq_img())
+    as_user('hal@x.com'); tab('Expenses'); c = card('Shared dinner'); c.locator('summary:text-is("Request reversal")').click(); c.locator('details:has(> summary:text-is("Request reversal")) textarea').fill('Recorded the wrong amount here'); c.locator('details:has(> summary:text-is("Request reversal")) button:text-is("Request reversal")').click(); settle(); tab('Votes')
+    check('2 members, recorder != payer: vote opens (no deadlock) with nobody recused and both members eligible', S("votes.length") == 1 and S("votes[0].recused.length") == 0 and sorted(S("votes[0].eligible")) == ['u_gus', 'u_hal'], S("votes.map(v=>v.type+':'+v.recused+':'+v.eligible)"))
+    check('the voters are told that both must agree', 'both of you must agree' in pg.inner_text('#app'))
 
     # ---------- recusal: recorder AND payer excluded; beneficiaries stay eligible (fresh household) ----------
     for em, nm in [('dan@x.com', 'Dan')]: pg.evaluate(f"window.__RS_FAKE__.seedUser('{em}','{nm}')")
