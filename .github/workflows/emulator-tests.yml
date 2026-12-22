@@ -67,6 +67,9 @@ jobs:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ runner.os }}-${{ hashFiles('package.json') }}
 
+      - name: Copy rules next to the emulator config (the CLI requires the rules inside the config folder; the tests also load the repo-root file directly)
+        run: cp firestore.rules tests/ci/firestore.rules
+
       - name: Diagnostic probes of rules-language constructs (does not affect the verdict)
         continue-on-error: true
         run: |
