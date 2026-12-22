@@ -20,12 +20,10 @@ async function runWith(startLine, endLine, head, newExpr, scenario) {
 const targets = [['households create', 80, env => foundBatch(as(env, 'alice'), 'alice').b.commit()], ['members create', 127, env => foundBatch(as(env, 'alice'), 'alice').b.commit()], ['audit create', 169, env => foundBatch(as(env, 'alice'), 'alice').b.commit()], ['auditHead create', 193, env => foundBatch(as(env, 'alice'), 'alice').b.commit()]];
 for (const [name, line, scenario] of targets) {
   const { head, body, endLine } = exprAt(line); const parts = splitTop(body); console.log(`BISECT ${name} (L${line}): ${parts.length} clauses`);
-  let found = false;
   for (let k = 1; k <= parts.length; k++) {
     const r = await runWith(line, endLine, head, parts.slice(0, k).join(' && '), scenario);
     const errHere = r.msg && new RegExp(`evaluation error at L${line}:`).test(r.msg);
-    if (errHere) { console.log(`BISECT ${name}: first clause that raises an evaluation error is #${k}: ${parts[k - 1].slice(0, 300)}`); found = true; break; }
-    if (r.ok) { console.log(`BISECT ${name}: all ${k} clauses so far OK (write succeeded)`); found = true; break; }
+    console.log(`BISECT ${name} k=${k}: ${r.ok ? 'OK' : errHere ? 'EVALUATION ERROR' : 'denied'}  <- ${parts[k - 1].slice(0, 170)}`);
+    if (errHere) break;
   }
-  if (!found) console.log(`BISECT ${name}: no evaluation error found while adding clauses`);
 }
