@@ -67,6 +67,12 @@ jobs:
           path: ~/.cache/firebase/emulators
           key: firebase-emulators-${{ runner.os }}-${{ hashFiles('package.json') }}
 
+      - name: Diagnostic probes of rules-language constructs (does not affect the verdict)
+        continue-on-error: true
+        run: |
+          mkdir -p ci-out
+          npx --no-install firebase emulators:exec --config tests/ci/firebase.emulator.json --only firestore --project demo-roomsync "node tests/ci/probe.mjs" 2>&1 | tee ci-out/probe.log | grep -E "PROBE|rror" | head -60
+
       - name: Firestore emulator + all rules tests (demo-roomsync)
         run: |
           mkdir -p ci-out
