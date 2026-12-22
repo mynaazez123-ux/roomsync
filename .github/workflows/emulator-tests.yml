@@ -70,24 +70,13 @@ jobs:
       - name: Copy rules next to the emulator config (the CLI requires the rules inside the config folder; the tests also load the repo-root file directly)
         run: cp firestore.rules tests/ci/firestore.rules
 
-      - name: Diagnostic probes of rules-language constructs (does not affect the verdict)
-        continue-on-error: true
-        run: |
-          mkdir -p ci-out
-          npx --no-install firebase emulators:exec --config tests/ci/firebase.emulator.json --only firestore --project demo-roomsync "node tests/ci/probe.mjs" 2>&1 | tee ci-out/probe.log | grep -E "PROBE|rror" | head -60
-
-      - name: Diagnostic bisect of rule evaluation errors (does not affect the verdict)
-        continue-on-error: true
-        run: |
-          npx --no-install firebase emulators:exec --config tests/ci/firebase.emulator.json --only firestore --project demo-roomsync "node tests/ci/bisect.mjs" 2>&1 | tee ci-out/bisect.log | grep -E "BISECT|Error" | head -300
-
       - name: Firestore emulator + all rules tests (demo-roomsync)
         run: |
           mkdir -p ci-out
           set +e
           npx --no-install firebase emulators:exec \
             --config tests/ci/firebase.emulator.json --only firestore --project demo-roomsync \
-            "node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=ci-out/emulator-junit.xml tests/rules/*.test.mjs" \
+            "node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=ci-out/emulator-junit.xml tests/rules/*.test.mjs" \
             2>&1 | tee ci-out/emulator-run.log
           rc=${PIPESTATUS[0]}
           echo "exit=$rc" | tee -a ci-out/emulator-run.log
