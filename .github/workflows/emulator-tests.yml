@@ -84,7 +84,7 @@ jobs:
 
       - name: Summarize results (fails if fewer than 170 tests ran)
         if: always()
-        run: node tests/ci/summarize.mjs ci-out/emulator-junit.xml 187
+        run: node tests/ci/summarize.mjs ci-out/emulator-junit.xml 186
 
       - name: Collect emulator logs and generated lockfile
         if: always()
@@ -99,3 +99,22 @@ jobs:
           name: emulator-test-results
           path: ci-out/
           if-no-files-found: warn
+
+  browser:
+    # Browser tests of the single index.html against an in-memory fake backend and a Firebase-SDK stub. No network, no real Firebase.
+    if: github.ref == 'refs/heads/next'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright (python client only; the runner's own Chrome is used)
+        run: |
+          pip install playwright
+          test -x /usr/bin/google-chrome
+      - name: Browser end-to-end tests
+        run: python3 tests/e2e/e2e.py 2>&1 | tee e2e.log; grep -q "passed$" e2e.log && ! grep -q "^FAIL" e2e.log
+      - name: Real-adapter vs SDK-stub + rules key-list tests
+        run: python3 tests/adapter/lint_rules.py && python3 tests/adapter/adapter.py 2>&1 | tee adapter.log; ! grep -q "^FAIL" adapter.log

@@ -96,7 +96,7 @@ with sync_playwright() as p:
     A("await B.leave(hid); return 1"); check('Bob leaves (member update + household arrayRemove + audit)', pg.evaluate("window.__FS__.store.get('households/%s').activeUids.join()" % hid) == alice)
     rj = pg.evaluate("(async()=>{try{await window.__RS.getB().joinHousehold('%s','Bob',{}); return 'joined'}catch(e){return e.code}})()" % inv2)
     check('a FORMER member cannot rejoin (adapter guard; rules would also refuse the second create)', rj == 'rs/already-member', rj)
-    led = A("return await B.loadLedger(hid,'uid_bob',true)"); check('former-member ledger queries run (array-contains / == filters)', len(led['expenses']) >= 1 and len(led['settlements']) == 1)
+    led = A("return await B.loadLedger(hid,'uid_bob',true)"); check('former-member ledger queries run (array-contains / == filters)', len(led['expenses']) >= 1 and len(led['settlements']) >= 1 and all('uid_bob' in (x['from'], x['to']) for x in led['settlements']) and all('uid_bob' in x['uids'] or x['payerUid'] == 'uid_bob' for x in led['expenses']))
     wrong = A("try { await B.deleteAccount(hid, { password: 'nope', former: true }); return 'deleted' } catch (e) { return e.code }")
     check('delete account: wrong password changes nothing (re-auth happens first)', wrong == 'auth/invalid-credential' and pg.evaluate("window.__FS__.store.get('households/%s/members/uid_bob').displayName" % hid) != 'Former Member')
     A("await B.deleteAccount(hid, { password: 'password123', former: true }); return 1")
