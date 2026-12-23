@@ -498,7 +498,7 @@ service cloud.firestore {
           && request.resource.data.to != request.resource.data.from
           && request.resource.data.createdAt == request.time
           && request.resource.data.amount is int && request.resource.data.amount > 0 && request.resource.data.amount < 1000000000000
-          && request.resource.data.currency == get(hhPath(hid)).data.currency
+          && request.resource.data.currency in ['USD', 'EUR', 'GBP', 'CAD', 'AUD']   // any allowed currency: old-currency debts stay settleable after a currency change
           && exists(memPath(hid, request.resource.data.from)) && exists(memPath(hid, request.resource.data.to))
           && linked(hid, request.resource.data.auditSeq, 'settlement_recorded', sid);
         allow update, delete: if false;
@@ -506,7 +506,11 @@ service cloud.firestore {
       match /settleResolutions/{sid} {
         allow read: if signedIn() && (isActive(hid) || involved(get(colPath(hid, 'settlements', sid)).data));
         allow create: if signedIn()
-          && request.resource.data.keys().hasOnly(['status', 'by', 'at', 'auditSeq'])
+          && request.resource.data.keys().hasOnly(['status', 'by', 'at', 'auditSeq', 'reason'])
+          && request.resource.data.keys().hasAll(['status', 'by', 'at', 'auditSeq'])
+          && (request.resource.data.status == 'rejected'
+              ? (request.resource.data.get('reason', null) is string && request.resource.data.reason.trim().size() >= 10 && request.resource.data.reason.size() <= 500)
+              : !('reason' in request.resource.data))   // a rejection MUST carry a reason (10-500 chars); other resolutions must not
           && request.resource.data.by == request.auth.uid && request.resource.data.at == request.time
           && ((request.resource.data.status in ['confirmed', 'rejected'] && get(colPath(hid, 'settlements', sid)).data.to == request.auth.uid)
               || (request.resource.data.status == 'cancelled' && get(colPath(hid, 'settlements', sid)).data.from == request.auth.uid))
@@ -530,11 +534,12 @@ service cloud.firestore {
       match /tasks/{tid} {
         allow read: if isActive(hid);
         allow create: if isActive(hid) && validId(tid)
-          && request.resource.data.keys().hasOnly(['title', 'assignee', 'due', 'status', 'createdBy', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['title', 'assignee', 'due', 'kind', 'status', 'createdBy', 'createdAt'])
           && request.resource.data.keys().hasAll(['title', 'assignee', 'status', 'createdBy', 'createdAt'])
           && request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 100
           && get(hhPath(hid)).data.activeUids.hasAny([request.resource.data.assignee])
           && (!('due' in request.resource.data) || (request.resource.data.due is string && request.resource.data.due.matches('^\\d{4}-\\d{2}-\\d{2}$')))
+          && (!('kind' in request.resource.data) || request.resource.data.kind in ['task', 'maintenance', 'shopping'])
           && request.resource.data.status == 'open' && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time;
         allow update: if isActive(hid) && (
           ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneBy', 'doneAt'])
@@ -542,6 +547,20 @@ service cloud.firestore {
             && request.resource.data.doneBy == request.auth.uid && request.resource.data.doneAt == request.time )
           || ( request.resource.data.diff(resource.data).affectedKeys().hasOnly(['assignee'])
             && get(hhPath(hid)).data.activeUids.hasAny([request.resource.data.assignee]) ));
+        allow delete: if isActive(hid) && resource.data.createdBy == request.auth.uid;
+      }
+
+      // ----- shared calendar events: members add, only the creator removes; no edits -----
+      match /events/{eid} {
+        allow read: if isActive(hid);
+        allow create: if isActive(hid) && validId(eid)
+          && request.resource.data.keys().hasOnly(['title', 'date', 'time', 'createdBy', 'createdAt'])
+          && request.resource.data.keys().hasAll(['title', 'date', 'createdBy', 'createdAt'])
+          && request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 100
+          && request.resource.data.date is string && request.resource.data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+          && (!('time' in request.resource.data) || (request.resource.data.time is string && request.resource.data.time.matches('^\\d{2}:\\d{2}$')))
+          && request.resource.data.createdBy == request.auth.uid && request.resource.data.createdAt == request.time;
+        allow update: if false;
         allow delete: if isActive(hid) && resource.data.createdBy == request.auth.uid;
       }
 

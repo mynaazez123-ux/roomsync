@@ -84,7 +84,7 @@ jobs:
 
       - name: Summarize results (fails if fewer than 170 tests ran)
         if: always()
-        run: node tests/ci/summarize.mjs ci-out/emulator-junit.xml 170
+        run: node tests/ci/summarize.mjs ci-out/emulator-junit.xml 187
 
       - name: Collect emulator logs and generated lockfile
         if: always()

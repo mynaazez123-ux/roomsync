@@ -75,11 +75,20 @@ with sync_playwright() as p:
     check('large expense saved with voteId and its one-time voteUses marker', pg.evaluate("window.__FS__.store.has('households/%s/voteUses/' + window.__L)" % hid))
     # settlement, house rule, tasks, chat
     for step, js in [('settle', "const s=await B.recordSettlement(hid,'%s',1000,'USD'); await B.resolveSettlement(hid,s,'confirmed'); return 1" % bob), ('rule', "await B.adoptRule(hid,window.__V,'Quiet after 10pm'); return 1"),
-                     ('addTask', "await B.addTask(hid,{title:'Bins',assignee:'%s',due:'2026-12-30'}); return 1" % alice), ('completeTask', "const ts=await B.listTasks(hid); await B.completeTask(hid,ts[0].id); return 1"),
+                     ('addTask', "await B.addTask(hid,{title:'Bins',assignee:'%s',due:'2027-06-30'}); return 1" % alice), ('completeTask', "const ts=await B.listTasks(hid); await B.completeTask(hid,ts[0].id); return 1"),
                      ('reassign', "const ts=await B.listTasks(hid); await B.reassignTask(hid,ts[0].id,'%s'); return 1" % bob), ('chat', "await B.sendMessage(hid,{kind:'text',text:'hi'}); await B.sendMessage(hid,{kind:'link',text:'video',url:'https://example.com/v'}); await B.sendMessage(hid,{kind:'image',text:'pic'},new Uint8Array([9])); return 1"),
                      ('deleteTask', "const ts=await B.listTasks(hid); await B.deleteTask(hid,ts[0].id); return 1")]:
         try: A(js)
         except Exception as e: check('step ' + step, False, str(e)[:300])
+    for step, js in [('rejectWithReason', "const s=await B.recordSettlement(hid,'%s',500,'EUR'); await B.resolveSettlement(hid,s,'rejected','Never got the money'); return 1" % bob),
+                     ('taskKind', "await B.addTask(hid,{title:'Fix tap',assignee:'%s',kind:'maintenance'}); const ts=await B.listTasks(hid); await B.deleteTask(hid, ts.find(x=>x.title==='Fix tap').id); return 1" % alice),
+                     ('event', "await B.addEvent(hid,{title:'Meeting',date:'2027-06-30',time:'19:30'}); const es=await B.listEvents(hid); if (es.length!==1) throw new Error('events '+es.length); await B.deleteEvent(hid, es[0].id); return 1")]:
+        try: A(js)
+        except Exception as e: check('step ' + step, False, str(e)[:300])
+    short = A("const s=await B.recordSettlement(hid,'%s',500,'USD'); try { await B.resolveSettlement(hid,s,'rejected','no'); return 'accepted' } catch (e) { return 'refused' }" % bob)
+    check('adapter refuses a rejection without a proper reason (nothing written)', short == 'refused')
+    check('rejection stored WITH its reason; payment keeps its own currency (EUR) under a USD household', pg.evaluate("[...window.__FS__.store.values()].some(v => v.status === 'rejected' && v.reason === 'Never got the money')") and pg.evaluate("[...window.__FS__.store.values()].some(v => v.currency === 'EUR' && v.amount === 500)"))
+    check('task kind and calendar event writes accepted by the rules key lists (and deletable)', pg.evaluate("[...window.__FS__.store.keys()].filter(k => k.includes('/events/')).length") == 0)
     check('settlement, resolution, house rule, tasks, chat (text/link/image) all accepted', pg.evaluate("[...window.__FS__.store.keys()].some(k=>k.includes('/settleResolutions/'))") and pg.evaluate("[...window.__FS__.store.keys()].filter(k=>k.includes('/messages/')).length") == 4)
     # leave + former-member reads + deletion
     pg.evaluate("window.__RS.getB().signOut()"); W(); pg.evaluate("window.__RS.getB().signIn('bob@x.com','password123')"); W()
